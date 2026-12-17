@@ -1,18 +1,22 @@
 #!/bin/bash
 
+# 注意：install.sh 会被用户通过 `bash <(curl -sL .../install.sh)` 单文件执行，
+# 此时仓库尚未克隆到本地，因此自举阶段所需的少量基础函数与交互向导必须内联在本文件中；
+# 仓库克隆/拷贝完成后再加载 $_repo_dir/src/init.sh 复用公共配置与服务管理逻辑。
+
 red='\e[91m'
 green='\e[92m'
 yellow='\e[93m'
 magenta='\e[95m'
 cyan='\e[96m'
 none='\e[0m'
-_red() { echo -e ${red}$*${none}; }
-_green() { echo -e ${green}$*${none}; }
-_yellow() { echo -e ${yellow}$*${none}; }
-_magenta() { echo -e ${magenta}$*${none}; }
-_cyan() { echo -e ${cyan}$*${none}; }
+_red() { echo -e "${red}$*${none}"; }
+_green() { echo -e "${green}$*${none}"; }
+_yellow() { echo -e "${yellow}$*${none}"; }
+_magenta() { echo -e "${magenta}$*${none}"; }
+_cyan() { echo -e "${cyan}$*${none}"; }
 
-# Root
+# Root 检查
 [[ $(id -u) != 0 ]] && echo -e "\n 哎呀……请使用 ${red}root ${none}用户运行 ${yellow}~(^_^) ${none}\n" && exit 1
 
 cmd="apt-get"
@@ -20,22 +24,10 @@ cmd="apt-get"
 sys_bit=$(uname -m)
 
 case $sys_bit in
-# i[36]86)
-# 	v2ray_bit="32"
-# 	caddy_arch="386"
-# 	;;
 'amd64' | x86_64)
 	v2ray_bit="64"
 	caddy_arch="amd64"
 	;;
-# *armv6*)
-# 	v2ray_bit="arm32-v6"
-# 	caddy_arch="arm6"
-# 	;;
-# *armv7*)
-# 	v2ray_bit="arm32-v7a"
-# 	caddy_arch="arm7"
-# 	;;
 *aarch64* | *armv8*)
 	v2ray_bit="arm64-v8a"
 	caddy_arch="arm64"
@@ -49,25 +41,20 @@ case $sys_bit in
 	;;
 esac
 
-# 笨笨的检测方法
 if [[ $(command -v apt-get) || $(command -v yum) ]] && [[ $(command -v systemctl) ]]; then
-
 	if [[ $(command -v yum) ]]; then
-
 		cmd="yum"
-
 	fi
-
 else
-
 	echo -e " 
 	哈哈……这个 ${red}辣鸡脚本${none} 不支持你的系统。 ${yellow}(-_-) ${none}
 
 	备注: 仅支持 Ubuntu 16+ / Debian 8+ / CentOS 7+ 系统
 	" && exit 1
-
 fi
 
+_repo_url="${V2RAY_REPO_URL:-https://github.com/xyz690/v2ray}"
+_repo_dir="/etc/v2ray/233boy/v2ray"
 uuid=$(cat /proc/sys/kernel/random/uuid)
 old_id="e55c8d17-2cf3-b21a-bcf1-eeacb011ed79"
 v2ray_server_config="/etc/v2ray/config.json"
@@ -119,19 +106,38 @@ ciphers=(
 	chacha20-ietf-poly1305
 )
 
-_load() {
-	local _dir="/etc/v2ray/233boy/v2ray/src/"
-	. "${_dir}$@"
+_is_valid_port() {
+	local p=${1:-}
+	[[ "$p" =~ ^[1-9][0-9]{0,4}$ ]] && ((p >= 1 && p <= 65535))
 }
+
+_is_tls_transport() {
+	case "${1:-}" in
+	4 | 5 | 33) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+
+_is_dyn_transport() {
+	local id=${1:-0}
+	[[ "$id" =~ ^[0-9]+$ ]] && ((id >= 18 && id <= 32))
+}
+
+_load() {
+	local _dir="${_repo_dir}/src/"
+	# shellcheck disable=SC1090
+	. "${_dir}$1"
+}
+
 _sys_timezone() {
 	IS_OPENVZ=
-	if hostnamectl status | grep -q openvz; then
+	if hostnamectl status 2>/dev/null | grep -q openvz; then
 		IS_OPENVZ=1
 	fi
 
 	echo
-	timedatectl set-timezone Asia/Shanghai
-	timedatectl set-ntp true
+	timedatectl set-timezone Asia/Shanghai 2>/dev/null || true
+	timedatectl set-ntp true 2>/dev/null || true
 	echo "已将你的主机设置为Asia/Shanghai时区并通过systemd-timesyncd自动同步时间。"
 	echo
 
@@ -145,23 +151,21 @@ _sys_timezone() {
 
 _sys_time() {
 	echo -e "\n主机时间：${yellow}"
-	timedatectl status | sed -n '1p;4p'
+	timedatectl status 2>/dev/null | sed -n '1p;4p' || date
 	echo -e "${none}"
-	[[ $IS_OPENV ]] && pause
+	[[ $IS_OPENVZ ]] && pause
 }
+
 v2ray_config() {
-	# clear
 	echo
 	while :; do
-		echo -e "请选择 "$yellow"V2Ray"$none" 传输协议 [${magenta}1-${#transport[*]}$none]"
+		echo -e "请选择 ${yellow}V2Ray${none} 传输协议 [${magenta}1-${#transport[*]}$none]"
 		echo
 		for ((i = 1; i <= ${#transport[*]}; i++)); do
 			Stream="${transport[$i - 1]}"
 			if [[ "$i" -le 9 ]]; then
-				# echo
 				echo -e "$yellow  $i. $none${Stream}"
 			else
-				# echo
 				echo -e "$yellow $i. $none${Stream}"
 			fi
 		done
@@ -169,8 +173,8 @@ v2ray_config() {
 		echo "备注1: 含有 [dynamicPort] 的即启用动态端口.."
 		echo "备注2: [utp | srtp | wechat-video | dtls | wireguard] 分别伪装成 [BT下载 | 视频通话 | 微信视频通话 | DTLS 1.2 数据包 | WireGuard 数据包]"
 		echo
-		read -p "$(echo -e "(默认协议: ${cyan}TCP$none)"):" v2ray_transport
-		[ -z "$v2ray_transport" ] && v2ray_transport=1
+		read -rp "$(echo -e "(默认协议: ${cyan}TCP$none)"):" v2ray_transport
+		[[ -z "$v2ray_transport" ]] && v2ray_transport=1
 		case $v2ray_transport in
 		[1-9] | [1-2][0-9] | 3[0-3])
 			echo
@@ -187,89 +191,79 @@ v2ray_config() {
 	done
 	v2ray_port_config
 }
+
 v2ray_port_config() {
-	case $v2ray_transport in
-	4 | 5 | 33)
+	if _is_tls_transport "$v2ray_transport"; then
 		tls_config
-		;;
-	*)
-		local random=$(shuf -i20001-65535 -n1)
-		while :; do
-			echo -e "请输入 "$yellow"V2Ray"$none" 端口 ["$magenta"1-65535"$none"]"
-			read -p "$(echo -e "(默认端口: ${cyan}${random}$none):")" v2ray_port
-			[ -z "$v2ray_port" ] && v2ray_port=$random
-			case $v2ray_port in
-			[1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-5][0-9][0-9][0-9][0-9] | 6[0-4][0-9][0-9][0-9] | 65[0-4][0-9][0-9] | 655[0-3][0-5])
-				echo
-				echo
-				echo -e "$yellow V2Ray 端口 = $cyan$v2ray_port$none"
-				echo "----------------------------------------------------------------"
-				echo
-				break
-				;;
-			*)
-				error
-				;;
-			esac
-		done
-		if [[ $v2ray_transport -ge 18 && $v2ray_transport -ne 33 ]]; then
-			v2ray_dynamic_port_start
+		return
+	fi
+
+	local random
+	random="$(shuf -i20001-65535 -n1)"
+	while :; do
+		echo -e "请输入 ${yellow}V2Ray${none} 端口 [${magenta}1-65535${none}]"
+		read -rp "$(echo -e "(默认端口: ${cyan}${random}$none):")" v2ray_port
+		[[ -z "$v2ray_port" ]] && v2ray_port=$random
+		if _is_valid_port "$v2ray_port"; then
+			echo
+			echo
+			echo -e "$yellow V2Ray 端口 = $cyan$v2ray_port$none"
+			echo "----------------------------------------------------------------"
+			echo
+			break
+		else
+			error
 		fi
-		;;
-	esac
+	done
+	if _is_dyn_transport "$v2ray_transport"; then
+		v2ray_dynamic_port_start
+	fi
 }
 
 v2ray_dynamic_port_start() {
-
 	while :; do
-		echo -e "请输入 "$yellow"V2Ray 动态端口开始 "$none"范围 ["$magenta"1-65535"$none"]"
-		read -p "$(echo -e "(默认开始端口: ${cyan}10000$none):")" v2ray_dynamic_port_start_input
-		[ -z $v2ray_dynamic_port_start_input ] && v2ray_dynamic_port_start_input=10000
-		case $v2ray_dynamic_port_start_input in
-		$v2ray_port)
+		echo -e "请输入 ${yellow}V2Ray 动态端口开始 ${none}范围 [${magenta}1-65535${none}]"
+		read -rp "$(echo -e "(默认开始端口: ${cyan}10000$none):")" v2ray_dynamic_port_start_input
+		[[ -z $v2ray_dynamic_port_start_input ]] && v2ray_dynamic_port_start_input=10000
+		if [[ "$v2ray_dynamic_port_start_input" == "$v2ray_port" ]]; then
 			echo
 			echo " 不能和 V2Ray 端口一毛一样...."
 			echo
 			echo -e " 当前 V2Ray 端口：${cyan}$v2ray_port${none}"
 			error
-			;;
-		[1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-5][0-9][0-9][0-9][0-9] | 6[0-4][0-9][0-9][0-9] | 65[0-4][0-9][0-9] | 655[0-3][0-5])
+		elif _is_valid_port "$v2ray_dynamic_port_start_input"; then
 			echo
 			echo
 			echo -e "$yellow V2Ray 动态端口开始 = $cyan$v2ray_dynamic_port_start_input$none"
 			echo "----------------------------------------------------------------"
 			echo
 			break
-			;;
-		*)
+		else
 			error
-			;;
-		esac
-
+		fi
 	done
 
-	if [[ $v2ray_dynamic_port_start_input -lt $v2ray_port ]]; then
+	lt_v2ray_port=""
+	if ((v2ray_dynamic_port_start_input < v2ray_port)); then
 		lt_v2ray_port=true
 	fi
 
 	v2ray_dynamic_port_end
 }
+
 v2ray_dynamic_port_end() {
-
 	while :; do
-		echo -e "请输入 "$yellow"V2Ray 动态端口结束 "$none"范围 ["$magenta"1-65535"$none"]"
-		read -p "$(echo -e "(默认结束端口: ${cyan}20000$none):")" v2ray_dynamic_port_end_input
-		[ -z $v2ray_dynamic_port_end_input ] && v2ray_dynamic_port_end_input=20000
-		case $v2ray_dynamic_port_end_input in
-		[1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-5][0-9][0-9][0-9][0-9] | 6[0-4][0-9][0-9][0-9] | 65[0-4][0-9][0-9] | 655[0-3][0-5])
-
-			if [[ $v2ray_dynamic_port_end_input -le $v2ray_dynamic_port_start_input ]]; then
+		echo -e "请输入 ${yellow}V2Ray 动态端口结束 ${none}范围 [${magenta}1-65535${none}]"
+		read -rp "$(echo -e "(默认结束端口: ${cyan}20000$none):")" v2ray_dynamic_port_end_input
+		[[ -z $v2ray_dynamic_port_end_input ]] && v2ray_dynamic_port_end_input=20000
+		if _is_valid_port "$v2ray_dynamic_port_end_input"; then
+			if ((v2ray_dynamic_port_end_input <= v2ray_dynamic_port_start_input)); then
 				echo
 				echo " 不能小于或等于 V2Ray 动态端口开始范围"
 				echo
 				echo -e " 当前 V2Ray 动态端口开始：${cyan}$v2ray_dynamic_port_start_input${none}"
 				error
-			elif [ $lt_v2ray_port ] && [[ ${v2ray_dynamic_port_end_input} -ge $v2ray_port ]]; then
+			elif [[ $lt_v2ray_port ]] && ((v2ray_dynamic_port_end_input >= v2ray_port)); then
 				echo
 				echo " V2Ray 动态端口结束范围 不能包括 V2Ray 端口..."
 				echo
@@ -283,54 +277,45 @@ v2ray_dynamic_port_end() {
 				echo
 				break
 			fi
-			;;
-		*)
+		else
 			error
-			;;
-		esac
-
+		fi
 	done
-
 }
 
 tls_config() {
-
 	echo
-	local random=$(shuf -i20001-65535 -n1)
+	local random
+	random="$(shuf -i20001-65535 -n1)"
 	while :; do
-		echo -e "请输入 "$yellow"V2Ray"$none" 端口 ["$magenta"1-65535"$none"]，不能选择 "$magenta"80"$none" 或 "$magenta"443"$none" 端口"
-		read -p "$(echo -e "(默认端口: ${cyan}${random}$none):")" v2ray_port
-		[ -z "$v2ray_port" ] && v2ray_port=$random
-		case $v2ray_port in
-		80)
+		echo -e "请输入 ${yellow}V2Ray${none} 端口 [${magenta}1-65535${none}]，不能选择 ${magenta}80${none} 或 ${magenta}443${none} 端口"
+		read -rp "$(echo -e "(默认端口: ${cyan}${random}$none):")" v2ray_port
+		[[ -z "$v2ray_port" ]] && v2ray_port=$random
+		if [[ "$v2ray_port" == "80" ]]; then
 			echo
 			echo " ...都说了不能选择 80 端口了咯....."
 			error
-			;;
-		443)
+		elif [[ "$v2ray_port" == "443" ]]; then
 			echo
 			echo " ..都说了不能选择 443 端口了咯....."
 			error
-			;;
-		[1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-5][0-9][0-9][0-9][0-9] | 6[0-4][0-9][0-9][0-9] | 65[0-4][0-9][0-9] | 655[0-3][0-5])
+		elif _is_valid_port "$v2ray_port"; then
 			echo
 			echo
 			echo -e "$yellow V2Ray 端口 = $cyan$v2ray_port$none"
 			echo "----------------------------------------------------------------"
 			echo
 			break
-			;;
-		*)
+		else
 			error
-			;;
-		esac
+		fi
 	done
 
 	while :; do
 		echo
 		echo -e "请输入一个 ${magenta}正确的域名${none}，一定一定一定要正确，不！能！出！错！"
-		read -p "(例如：233blog.com): " domain
-		[ -z "$domain" ] && error && continue
+		read -rp "(例如：233blog.com): " domain
+		[[ -z "$domain" ]] && error && continue
 		echo
 		echo
 		echo -e "$yellow 你的域名 = $cyan$domain$none"
@@ -349,24 +334,20 @@ tls_config() {
 	echo
 
 	while :; do
-
-		read -p "$(echo -e "(是否已经正确解析: [${magenta}Y$none]):") " record
+		read -rp "$(echo -e "(是否已经正确解析: [${magenta}Y$none]):") " record
 		if [[ -z "$record" ]]; then
 			error
+		elif [[ "$record" == [Yy] ]]; then
+			domain_check
+			echo
+			echo
+			echo -e "$yellow 域名解析 = ${cyan}我确定已经有解析了$none"
+			echo "----------------------------------------------------------------"
+			echo
+			break
 		else
-			if [[ "$record" == [Yy] ]]; then
-				domain_check
-				echo
-				echo
-				echo -e "$yellow 域名解析 = ${cyan}我确定已经有解析了$none"
-				echo "----------------------------------------------------------------"
-				echo
-				break
-			else
-				error
-			fi
+			error
 		fi
-
 	done
 
 	if [[ $v2ray_transport -eq 4 ]]; then
@@ -380,6 +361,7 @@ tls_config() {
 		path_config_ask
 	fi
 }
+
 auto_tls_config() {
 	echo -e "
 
@@ -395,40 +377,37 @@ auto_tls_config() {
 	echo
 
 	while :; do
-
-		read -p "$(echo -e "(是否自动配置 TLS: [${magenta}Y/N$none]):") " auto_install_caddy
+		read -rp "$(echo -e "(是否自动配置 TLS: [${magenta}Y/N$none]):") " auto_install_caddy
 		if [[ -z "$auto_install_caddy" ]]; then
 			error
+		elif [[ "$auto_install_caddy" == [Yy] ]]; then
+			caddy=true
+			install_caddy_info="打开"
+			echo
+			echo
+			echo -e "$yellow 自动配置 TLS = $cyan$install_caddy_info$none"
+			echo "----------------------------------------------------------------"
+			echo
+			break
+		elif [[ "$auto_install_caddy" == [Nn] ]]; then
+			install_caddy_info="关闭"
+			echo
+			echo
+			echo -e "$yellow 自动配置 TLS = $cyan$install_caddy_info$none"
+			echo "----------------------------------------------------------------"
+			echo
+			break
 		else
-			if [[ "$auto_install_caddy" == [Yy] ]]; then
-				caddy=true
-				install_caddy_info="打开"
-				echo
-				echo
-				echo -e "$yellow 自动配置 TLS = $cyan$install_caddy_info$none"
-				echo "----------------------------------------------------------------"
-				echo
-				break
-			elif [[ "$auto_install_caddy" == [Nn] ]]; then
-				install_caddy_info="关闭"
-				echo
-				echo
-				echo -e "$yellow 自动配置 TLS = $cyan$install_caddy_info$none"
-				echo "----------------------------------------------------------------"
-				echo
-				break
-			else
-				error
-			fi
+			error
 		fi
-
 	done
 }
+
 path_config_ask() {
 	echo
 	while :; do
 		echo -e "是否开启 网站伪装 和 路径分流 [${magenta}Y/N$none]"
-		read -p "$(echo -e "(默认: [${cyan}N$none]):")" path_ask
+		read -rp "$(echo -e "(默认: [${cyan}N$none]):")" path_ask
 		[[ -z $path_ask ]] && path_ask="n"
 
 		case $path_ask in
@@ -450,11 +429,12 @@ path_config_ask() {
 		esac
 	done
 }
+
 path_config() {
 	echo
 	while :; do
 		echo -e "请输入想要 ${magenta} 用来分流的路径 $none , 例如 /233blog , 那么只需要输入 233blog 即可"
-		read -p "$(echo -e "(默认: [${cyan}233blog$none]):")" path
+		read -rp "$(echo -e "(默认: [${cyan}233blog$none]):")" path
 		[[ -z $path ]] && path="233blog"
 
 		case $path in
@@ -477,6 +457,7 @@ path_config() {
 	is_path=true
 	proxy_site_config
 }
+
 proxy_site_config() {
 	echo
 	while :; do
@@ -485,7 +466,7 @@ proxy_site_config() {
 		echo -e "然后打开你的域名时候...显示出来的内容就是来自 https://liyafly.com 的内容"
 		echo -e "其实就是一个反代...明白就好..."
 		echo -e "如果不能伪装成功...可以使用 v2ray config 修改伪装的网址"
-		read -p "$(echo -e "(默认: [${cyan}https://liyafly.com$none]):")" proxy_site
+		read -rp "$(echo -e "(默认: [${cyan}https://liyafly.com$none]):")" proxy_site
 		[[ -z $proxy_site ]] && proxy_site="https://liyafly.com"
 
 		case $proxy_site in
@@ -511,7 +492,7 @@ blocked_hosts() {
 	echo
 	while :; do
 		echo -e "是否开启广告拦截(会影响性能) [${magenta}Y/N$none]"
-		read -p "$(echo -e "(默认 [${cyan}N$none]):")" blocked_ad
+		read -rp "$(echo -e "(默认 [${cyan}N$none]):")" blocked_ad
 		[[ -z $blocked_ad ]] && blocked_ad="n"
 
 		case $blocked_ad in
@@ -540,13 +521,12 @@ blocked_hosts() {
 		esac
 	done
 }
+
 shadowsocks_config() {
-
 	echo
-
 	while :; do
 		echo -e "是否配置 ${yellow}Shadowsocks${none} [${magenta}Y/N$none]"
-		read -p "$(echo -e "(默认 [${cyan}N$none]):") " install_shadowsocks
+		read -rp "$(echo -e "(默认 [${cyan}N$none]):") " install_shadowsocks
 		[[ -z "$install_shadowsocks" ]] && install_shadowsocks="n"
 		if [[ "$install_shadowsocks" == [Yy] ]]; then
 			echo
@@ -558,39 +538,28 @@ shadowsocks_config() {
 		else
 			error
 		fi
-
 	done
-
 }
 
 shadowsocks_port_config() {
-	local random=$(shuf -i20001-65535 -n1)
+	local random
+	random="$(shuf -i20001-65535 -n1)"
 	while :; do
-		echo -e "请输入 "$yellow"Shadowsocks"$none" 端口 ["$magenta"1-65535"$none"]，不能和 "$yellow"V2Ray"$none" 端口相同"
-		read -p "$(echo -e "(默认端口: ${cyan}${random}$none):") " ssport
-		[ -z "$ssport" ] && ssport=$random
-		case $ssport in
-		$v2ray_port)
+		echo -e "请输入 ${yellow}Shadowsocks${none} 端口 [${magenta}1-65535${none}]，不能和 ${yellow}V2Ray${none} 端口相同"
+		read -rp "$(echo -e "(默认端口: ${cyan}${random}$none):") " ssport
+		[[ -z "$ssport" ]] && ssport=$random
+		if [[ "$ssport" == "$v2ray_port" ]]; then
 			echo
 			echo " 不能和 V2Ray 端口一毛一样...."
 			error
-			;;
-		[1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-5][0-9][0-9][0-9][0-9] | 6[0-4][0-9][0-9][0-9] | 65[0-4][0-9][0-9] | 655[0-3][0-5])
-			if [[ $v2ray_transport == [45] ]]; then
-				local tls=ture
-			fi
-			if [[ $tls && $ssport == "80" ]] || [[ $tls && $ssport == "443" ]]; then
+		elif _is_valid_port "$ssport"; then
+			if _is_tls_transport "$v2ray_transport" && [[ $ssport == "80" || $ssport == "443" ]]; then
 				echo
-				echo -e "由于你已选择了 "$green"WebSocket + TLS $none或$green HTTP/2"$none" 传输协议."
+				echo -e "由于你已选择了 ${green}WebSocket + TLS ${none}或${green} HTTP/2${none} 传输协议."
 				echo
-				echo -e "所以不能选择 "$magenta"80"$none" 或 "$magenta"443"$none" 端口"
+				echo -e "所以不能选择 ${magenta}80${none} 或 ${magenta}443${none} 端口"
 				error
-			elif [[ $v2ray_dynamic_port_start_input == $ssport || $v2ray_dynamic_port_end_input == $ssport ]]; then
-				local multi_port="${v2ray_dynamic_port_start_input} - ${v2ray_dynamic_port_end_input}"
-				echo
-				echo " 抱歉，此端口和 V2Ray 动态端口 冲突，当前 V2Ray 动态端口范围为：$multi_port"
-				error
-			elif [[ $v2ray_dynamic_port_start_input -lt $ssport && $ssport -le $v2ray_dynamic_port_end_input ]]; then
+			elif _is_dyn_transport "$v2ray_transport" && ((ssport >= v2ray_dynamic_port_start_input && ssport <= v2ray_dynamic_port_end_input)); then
 				local multi_port="${v2ray_dynamic_port_start_input} - ${v2ray_dynamic_port_end_input}"
 				echo
 				echo " 抱歉，此端口和 V2Ray 动态端口 冲突，当前 V2Ray 动态端口范围为：$multi_port"
@@ -603,22 +572,19 @@ shadowsocks_port_config() {
 				echo
 				break
 			fi
-			;;
-		*)
+		else
 			error
-			;;
-		esac
-
+		fi
 	done
 
 	shadowsocks_password_config
 }
-shadowsocks_password_config() {
 
+shadowsocks_password_config() {
 	while :; do
-		echo -e "请输入 "$yellow"Shadowsocks"$none" 密码"
-		read -p "$(echo -e "(默认密码: ${cyan}233blog.com$none)"): " sspass
-		[ -z "$sspass" ] && sspass="233blog.com"
+		echo -e "请输入 ${yellow}Shadowsocks${none} 密码"
+		read -rp "$(echo -e "(默认密码: ${cyan}233blog.com$none)"): " sspass
+		[[ -z "$sspass" ]] && sspass="233blog.com"
 		case $sspass in
 		*[/$]*)
 			echo
@@ -635,23 +601,22 @@ shadowsocks_password_config() {
 			break
 			;;
 		esac
-
 	done
 
 	shadowsocks_ciphers_config
 }
-shadowsocks_ciphers_config() {
 
+shadowsocks_ciphers_config() {
 	while :; do
-		echo -e "请选择 "$yellow"Shadowsocks"$none" 加密协议 [${magenta}1-${#ciphers[*]}$none]"
+		echo -e "请选择 ${yellow}Shadowsocks${none} 加密协议 [${magenta}1-${#ciphers[*]}$none]"
 		for ((i = 1; i <= ${#ciphers[*]}; i++)); do
 			ciphers_show="${ciphers[$i - 1]}"
 			echo
 			echo -e "$yellow $i. $none${ciphers_show}"
 		done
 		echo
-		read -p "$(echo -e "(默认加密协议: ${cyan}${ciphers[1]}$none)"):" ssciphers_opt
-		[ -z "$ssciphers_opt" ] && ssciphers_opt=2
+		read -rp "$(echo -e "(默认加密协议: ${cyan}${ciphers[1]}$none)"):" ssciphers_opt
+		[[ -z "$ssciphers_opt" ]] && ssciphers_opt=2
 		case $ssciphers_opt in
 		[1-3])
 			ssciphers=${ciphers[$ssciphers_opt - 1]}
@@ -666,7 +631,6 @@ shadowsocks_ciphers_config() {
 			error
 			;;
 		esac
-
 	done
 	pause
 }
@@ -680,7 +644,7 @@ install_info() {
 	echo
 	echo -e "$yellow V2Ray 传输协议 = $cyan${transport[$v2ray_transport - 1]}$none"
 
-	if [[ $v2ray_transport == [45] || $v2ray_transport == 33 ]]; then
+	if _is_tls_transport "$v2ray_transport"; then
 		echo
 		echo -e "$yellow V2Ray 端口 = $cyan$v2ray_port$none"
 		echo
@@ -698,7 +662,7 @@ install_info() {
 			echo
 			echo -e "$yellow 路径分流 = ${cyan}/${path}$none"
 		fi
-	elif [[ $v2ray_transport -ge 18 && $v2ray_transport -ne 33 ]]; then
+	elif _is_dyn_transport "$v2ray_transport"; then
 		echo
 		echo -e "$yellow V2Ray 端口 = $cyan$v2ray_port$none"
 		echo
@@ -717,7 +681,7 @@ install_info() {
 			echo -e "$yellow 广告拦截 = $cyan$blocked_ad_info$none"
 		fi
 	fi
-	if [ $shadowsocks ]; then
+	if [[ $shadowsocks ]]; then
 		echo
 		echo -e "$yellow Shadowsocks 端口 = $cyan$ssport$none"
 		echo
@@ -736,16 +700,8 @@ install_info() {
 }
 
 domain_check() {
-	# if [[ $cmd == "yum" ]]; then
-	# 	yum install bind-utils -y
-	# else
-	# 	$cmd install dnsutils -y
-	# fi
-	# test_domain=$(dig $domain +short)
-	test_domain=$(ping $domain -c 1 -W 2 | head -1)
-	# test_domain=$(wget -qO- --header='accept: application/dns-json' "https://cloudflare-dns.com/dns-query?name=$domain&type=A" | grep -oE "([0-9]{1,3}\.){3}[0-9]{1,3}" | head -1)
-	# test_domain=$(curl -sH 'accept: application/dns-json' "https://cloudflare-dns.com/dns-query?name=$domain&type=A" | grep -oE "([0-9]{1,3}\.){3}[0-9]{1,3}" | head -1)
-	if [[ ! $(echo $test_domain | grep $ip) ]]; then
+	test_domain="$(ping "$domain" -c 1 -W 2 2>/dev/null | head -1 || true)"
+	if ! printf '%s' "$test_domain" | grep -Fq "$ip"; then
 		echo
 		echo -e "$red 检测域名解析错误....$none"
 		echo
@@ -760,19 +716,10 @@ domain_check() {
 }
 
 install_caddy() {
-	# download caddy file then install
 	_load download-caddy.sh
 	_download_caddy_file
 	_install_caddy_service
 	caddy_config
-
-}
-caddy_config() {
-	# local email=$(shuf -i1-10000000000 -n1)
-	_load caddy-config.sh
-
-	# systemctl restart caddy
-	do_service restart caddy
 }
 
 install_v2ray() {
@@ -780,17 +727,15 @@ install_v2ray() {
 	if [[ $cmd == "apt-get" ]]; then
 		$cmd install -y lrzsz git zip unzip curl wget qrencode libcap2-bin dbus
 	else
-		# $cmd install -y lrzsz git zip unzip curl wget qrencode libcap iptables-services
 		$cmd install -y lrzsz git zip unzip curl wget qrencode libcap
 	fi
 	ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
-	[ -d /etc/v2ray ] && rm -rf /etc/v2ray
-	# date -s "$(curl -sI g.cn | grep Date | cut -d' ' -f3-6)Z"
+	[[ -d /etc/v2ray ]] && rm -rf /etc/v2ray
 	_sys_timezone
 	_sys_time
 
 	if [[ $local_install ]]; then
-		if [[ ! -d $(pwd)/config ]]; then
+		if [[ ! -d "$(pwd)/config" ]]; then
 			echo
 			echo -e "$red 哎呀呀...安装失败了咯...$none"
 			echo
@@ -798,16 +743,23 @@ install_v2ray() {
 			echo
 			exit 1
 		fi
-		mkdir -p /etc/v2ray/233boy/v2ray
-		cp -rf $(pwd)/* /etc/v2ray/233boy/v2ray
+		mkdir -p "$_repo_dir"
+		cp -rf "$(pwd)"/* "$_repo_dir"
 	else
-		pushd /tmp
-		git clone https://github.com/xyz690/v2ray -b "$_gitbranch" /etc/v2ray/233boy/v2ray --depth=1
-		popd
-
+		pushd /tmp >/dev/null || exit 1
+		if ! git clone "$_repo_url" -b "$_gitbranch" "$_repo_dir" --depth=1; then
+			popd >/dev/null || true
+			echo
+			echo -e "$red 哎呀呀...克隆脚本仓库出错了...$none"
+			echo
+			echo -e " 温馨提示..... 请尝试自行安装 Git: ${green}$cmd install -y git $none 之后再安装此脚本"
+			echo
+			exit 1
+		fi
+		popd >/dev/null || true
 	fi
 
-	if [[ ! -d /etc/v2ray/233boy/v2ray ]]; then
+	if [[ ! -d "$_repo_dir" ]]; then
 		echo
 		echo -e "$red 哎呀呀...克隆脚本仓库出错了...$none"
 		echo
@@ -816,7 +768,10 @@ install_v2ray() {
 		exit 1
 	fi
 
-	# download v2ray file then install
+	# 仓库就位后加载公共库，后续配置、备份与服务操作统一走公共实现
+	# shellcheck disable=SC1091
+	. "${_repo_dir}/src/init.sh"
+
 	_load download-v2ray.sh
 	_download_v2ray_file
 	_install_v2ray_service
@@ -824,108 +779,66 @@ install_v2ray() {
 }
 
 config() {
-	cp -f /etc/v2ray/233boy/v2ray/config/backup.conf $backup
-	cp -f /etc/v2ray/233boy/v2ray/v2ray.sh $_v2ray_sh
-	chmod +x $_v2ray_sh
+	cp -f "${_config_dir}/backup.conf" "$backup"
+	cp -f "${_repo_dir}/v2ray.sh" "$_v2ray_sh"
+	chmod +x "$_v2ray_sh"
 
 	v2ray_id=$uuid
 	alterId=0
 	ban_bt=true
-	if [[ $v2ray_transport -ge 18 && $v2ray_transport -ne 33 ]]; then
+	if transport_is_dynamic "$v2ray_transport"; then
 		v2ray_dynamicPort_start=${v2ray_dynamic_port_start_input}
 		v2ray_dynamicPort_end=${v2ray_dynamic_port_end_input}
 	fi
 	_load config.sh
-
-	# if [[ $cmd == "apt-get" ]]; then
-	# 	cat >/etc/network/if-pre-up.d/iptables <<-EOF
-	# 		#!/bin/sh
-	# 		/sbin/iptables-restore < /etc/iptables.rules.v4
-	# 		/sbin/ip6tables-restore < /etc/iptables.rules.v6
-	# 	EOF
-	# 	chmod +x /etc/network/if-pre-up.d/iptables
-	# 	# else
-	# 	# 	[ $(pgrep "firewall") ] && systemctl stop firewalld
-	# 	# 	systemctl mask firewalld
-	# 	# 	systemctl disable firewalld
-	# 	# 	systemctl enable iptables
-	# 	# 	systemctl enable ip6tables
-	# 	# 	systemctl start iptables
-	# 	# 	systemctl start ip6tables
-	# fi
-	# systemctl restart v2ray
 	do_service restart v2ray
-	backup_config
-
-}
-
-backup_config() {
-	sed -i "18s/=1/=$v2ray_transport/; 21s/=2333/=$v2ray_port/; 24s/=$old_id/=$uuid/" $backup
-	if [[ $v2ray_transport -ge 18 && $v2ray_transport -ne 33 ]]; then
-		sed -i "30s/=10000/=$v2ray_dynamic_port_start_input/; 33s/=20000/=$v2ray_dynamic_port_end_input/" $backup
-	fi
-	if [[ $shadowsocks ]]; then
-		sed -i "42s/=/=true/; 45s/=6666/=$ssport/; 48s/=233blog.com/=$sspass/; 51s/=chacha20-ietf/=$ssciphers/" $backup
-	fi
-	[[ $v2ray_transport == [45] || $v2ray_transport == 33 ]] && sed -i "36s/=233blog.com/=$domain/" $backup
-	[[ $caddy ]] && sed -i "39s/=/=true/" $backup
-	[[ $ban_ad ]] && sed -i "54s/=/=true/" $backup
-	if [[ $is_path ]]; then
-		sed -i "57s/=/=true/; 60s/=233blog/=$path/" $backup
-		sed -i "63s#=https://liyafly.com#=$proxy_site#" $backup
-	fi
+	backup_init_install
 }
 
 get_ip() {
-	# ip=$(curl -s https://ipinfo.io/ip)
-	# [[ -z $ip ]] && ip=$(curl -s https://api.ip.sb/ip)
-	# [[ -z $ip ]] && ip=$(curl -s https://api.ipify.org)
-	# [[ -z $ip ]] && ip=$(curl -s https://ip.seeip.org)
-	# [[ -z $ip ]] && ip=$(curl -s https://ifconfig.co/ip)
-	# [[ -z $ip ]] && ip=$(curl -s https://api.myip.com | grep -oE "([0-9]{1,3}\.){3}[0-9]{1,3}")
-	# [[ -z $ip ]] && ip=$(curl -s icanhazip.com)
-	# [[ -z $ip ]] && ip=$(curl -s myip.ipip.net | grep -oE "([0-9]{1,3}\.){3}[0-9]{1,3}")
-	export "$(wget -4 -qO- https://dash.cloudflare.com/cdn-cgi/trace | grep ip=)" >/dev/null 2>&1
-	[[ -z $ip ]] && export "$(wget -6 -qO- https://dash.cloudflare.com/cdn-cgi/trace | grep ip=)" >/dev/null 2>&1
-	[[ -z $ip ]] && echo -e "\n$red 获取IP失败, 这垃圾小鸡扔了吧！$none\n" && exit
+	local trace_line
+	trace_line="$(wget -4 -qO- https://dash.cloudflare.com/cdn-cgi/trace 2>/dev/null | grep -m1 '^ip=' || true)"
+	if [[ -z "$trace_line" ]]; then
+		trace_line="$(wget -6 -qO- https://dash.cloudflare.com/cdn-cgi/trace 2>/dev/null | grep -m1 '^ip=' || true)"
+	fi
+	ip="${trace_line#ip=}"
+	[[ -z $ip ]] && echo -e "\n$red 获取IP失败, 这垃圾小鸡扔了吧！$none\n" && exit 1
 }
 
 error() {
-
 	echo -e "\n$red 输入错误！$none\n"
-
 }
 
 pause() {
-
 	read -rsp "$(echo -e "按 $green Enter 回车键 $none 继续....或按 $red Ctrl + C $none 取消.")" -d $'\n'
 	echo
 }
+
 do_service() {
 	if [[ $systemd ]]; then
-		systemctl $1 $2
+		systemctl "$1" "$2"
 	else
-		service $2 $1
+		service "$2" "$1"
 	fi
 }
+
 show_config_info() {
 	clear
 	_load v2ray-info.sh
 	_v2_args
 	_v2_info
 	_load ss-info.sh
-
 }
 
 install() {
-	if [[ -f /usr/bin/v2ray/v2ray && -f /etc/v2ray/config.json ]] && [[ -f $backup && -d /etc/v2ray/233boy/v2ray ]]; then
+	if [[ -f /usr/bin/v2ray/v2ray && -f /etc/v2ray/config.json ]] && [[ -f $backup && -d "$_repo_dir" ]]; then
 		echo
 		echo " 大佬...你已经安装 V2Ray 啦...无需重新安装"
 		echo
 		echo -e " $yellow输入 ${cyan}v2ray${none} $yellow即可管理 V2Ray${none}"
 		echo
 		exit 1
-	elif [[ -f /usr/bin/v2ray/v2ray && -f /etc/v2ray/config.json ]] && [[ -f /etc/v2ray/233blog_v2ray_backup.txt && -d /etc/v2ray/233boy/v2ray ]]; then
+	elif [[ -f /usr/bin/v2ray/v2ray && -f /etc/v2ray/config.json ]] && [[ -f /etc/v2ray/233blog_v2ray_backup.txt && -d "$_repo_dir" ]]; then
 		echo
 		echo "  如果你需要继续安装.. 请先卸载旧版本"
 		echo
@@ -937,22 +850,11 @@ install() {
 	blocked_hosts
 	shadowsocks_config
 	install_info
-	# [[ $caddy ]] && domain_check
 	install_v2ray
 	if [[ $caddy || $v2ray_port == "80" ]]; then
-		if [[ $cmd == "yum" ]]; then
-			[[ $(pgrep "httpd") ]] && systemctl stop httpd
-			[[ $(command -v httpd) ]] && yum remove httpd -y
-		else
-			[[ $(pgrep "apache2") ]] && service apache2 stop
-			[[ $(command -v apache2) ]] && apt-get remove apache2* -y
-		fi
+		remove_conflicting_httpd
 	fi
 	[[ $caddy ]] && install_caddy
-
-	## bbr
-	# _load bbr.sh
-	# _try_enable_bbr
 
 	get_ip
 	config
@@ -962,36 +864,31 @@ install() {
 }
 
 # 简单粗暴，关闭防火墙
-stop_firewall(){
-	# 笨笨的检测系统类型方法
+stop_firewall() {
 	if [[ $(command -v yum) ]] && [[ $(command -v systemctl) ]]; then
-		# CentOS
-		# 关闭防火墙
-		systemctl stop firewalld
-		# 设置开机禁用防火墙
-		systemctl disable firewalld.service
+		systemctl stop firewalld 2>/dev/null || true
+		systemctl disable firewalld.service 2>/dev/null || true
 		echo -e "\n$red 该脚本已自动关闭防火墙... $none\n"
 	elif [[ $(command -v apt-get) ]] && [[ $(command -v systemctl) ]] && [[ $(command -v ufw) ]]; then
-		# Debian or Ubuntu
-		# 关闭防火墙
-		ufw disable
+		ufw disable 2>/dev/null || true
 		echo -e "\n$red 该脚本已自动关闭防火墙...... $none\n"
 	fi
 }
 
 uninstall() {
-
-	if [[ -f /usr/bin/v2ray/v2ray && -f /etc/v2ray/config.json ]] && [[ -f $backup && -d /etc/v2ray/233boy/v2ray ]]; then
-		. $backup
+	if [[ -f /usr/bin/v2ray/v2ray && -f /etc/v2ray/config.json ]] && [[ -f $backup && -d "$_repo_dir" ]]; then
+		# shellcheck disable=SC1090
+		. "$backup"
 		if [[ $mark ]]; then
+			# shellcheck disable=SC1091
+			. "${_repo_dir}/src/init.sh"
 			_load uninstall.sh
 		else
 			echo
 			echo -e " $yellow输入 ${cyan}v2ray uninstall${none} $yellow即可卸载${none}"
 			echo
 		fi
-
-	elif [[ -f /usr/bin/v2ray/v2ray && -f /etc/v2ray/config.json ]] && [[ -f /etc/v2ray/233blog_v2ray_backup.txt && -d /etc/v2ray/233boy/v2ray ]]; then
+	elif [[ -f /usr/bin/v2ray/v2ray && -f /etc/v2ray/config.json ]] && [[ -f /etc/v2ray/233blog_v2ray_backup.txt && -d "$_repo_dir" ]]; then
 		echo
 		echo -e " $yellow输入 ${cyan}v2ray uninstall${none} $yellow即可卸载${none}"
 		echo
@@ -1002,15 +899,12 @@ uninstall() {
 		备注...仅支持卸载使用我 (233v2) 提供的 V2Ray 一键安装脚本
 		" && exit 1
 	fi
-
 }
 
-args=$1
+args=${1:-online}
 _gitbranch=$2
-[ -z $1 ] && args="online"
 case $args in
 online)
-	#hello world
 	[[ -z $_gitbranch ]] && _gitbranch="master"
 	;;
 local)
@@ -1045,7 +939,7 @@ while :; do
 		echo -e "$yellow 温馨提示.. 本地安装已启用 ..$none"
 		echo
 	fi
-	read -p "$(echo -e "请选择 [${magenta}1-2$none]:")" choose
+	read -rp "$(echo -e "请选择 [${magenta}1-2$none]:")" choose
 	case $choose in
 	1)
 		install

@@ -1,23 +1,21 @@
-_red() { echo -e ${red}$*${none}; }
-_green() { echo -e ${green}$*${none}; }
-_yellow() { echo -e ${yellow}$*${none}; }
-_magenta() { echo -e ${magenta}$*${none}; }
-_cyan() { echo -e ${cyan}$*${none}; }
+# 核心初始化入口（契约要求：必须保留本文件及 _load 函数）
 
-_rm() {
-	rm -rf "$@"
-}
-_cp() {
-	cp -f "$@"
-}
-_sed() {
-	sed -i "$@"
-}
-_mkdir() {
-	mkdir -p "$@"
-}
+_init_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 _load() {
-    local _dir="/etc/v2ray/233boy/v2ray/src/"
-    . "${_dir}$@"
+	local _dir="${_src_dir:-$_init_dir}/"
+	# shellcheck disable=SC1090
+	. "${_dir}$1"
 }
+
+if [[ -z "${_V2RAY_INIT_LOADED:-}" ]]; then
+	_V2RAY_INIT_LOADED=1
+	# shellcheck source=paths.sh
+	. "${_init_dir}/paths.sh"
+	# shellcheck source=common.sh
+	. "${_init_dir}/common.sh"
+	# shellcheck source=transport.sh
+	. "${_init_dir}/transport.sh"
+	# shellcheck source=backup.sh
+	. "${_init_dir}/backup.sh"
+fi

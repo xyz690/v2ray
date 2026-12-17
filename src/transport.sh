@@ -1,3 +1,6 @@
+# 传输协议清单与判定函数
+# 编号 1-33 属于对外兼容契约（go.sh / onestep.sh 依赖序号），仅可在末尾追加，禁止重排
+
 transport=(
 	TCP
 	TCP_HTTP
@@ -33,3 +36,17 @@ transport=(
 	QUIC_wireguard_dynamicPort
 	VLESS_WebSocket_TLS
 )
+
+# 判断传输协议编号是否启用 TLS（WebSocket+TLS / HTTP/2 / VLESS_WebSocket_TLS）
+transport_is_tls() {
+	case "${1:-}" in
+	4 | 5 | 33) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+
+# 判断传输协议编号是否启用动态端口（18-32）
+transport_is_dynamic() {
+	local id=${1:-0}
+	[[ "$id" =~ ^[0-9]+$ ]] && ((id >= 18 && id <= 32))
+}

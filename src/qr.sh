@@ -1,8 +1,10 @@
 _qr_create() {
 	if [[ $v2ray_transport == 33 ]]; then
-		local vmess="$(cat /etc/v2ray/vmess_qr.json)"
+		local vmess
+		vmess="$(cat "$_vmess_qr_file")"
 	else
-		local vmess="vmess://$(cat /etc/v2ray/vmess_qr.json | base64 -w 0)"
+		local vmess
+		vmess="vmess://$(base64 -w 0 "$_vmess_qr_file")"
 	fi
 	local link="https://233boy.github.io/tools/qr.html#${vmess}"
 	echo
@@ -20,7 +22,7 @@ _qr_create() {
 	echo " V2Ray 客户端使用教程: https://git.io/v2ray-client"
 	echo
 	echo
-	rm -rf /etc/v2ray/vmess_qr.json
+	rm -rf "$_vmess_qr_file"
 }
 _ss_qr() {
 	local ss_link="ss://$(echo -n "${ssciphers}:${sspass}@${ip}:${ssport}" | base64 -w 0)#ip_ss_${ip}"

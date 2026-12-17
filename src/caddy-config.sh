@@ -1,12 +1,12 @@
 # local email=$(((RANDOM << 22)))
 # tls ${email}@gmail.com
 if [[ $proxy_site ]]; then
-	proxy_is=$(echo $proxy_site | sed 's#/$##')
+	proxy_is="${proxy_site%/}"
 fi
 case $v2ray_transport in
 4|33)
 	if [[ $is_path ]]; then
-		cat >/etc/caddy/Caddyfile <<-EOF
+		cat >"$_caddy_file" <<-EOF
 $domain {
     reverse_proxy $proxy_is {
         header_up Host {upstream_hostport}
@@ -19,7 +19,7 @@ $domain {
 import sites/*
 		EOF
 	else
-		cat >/etc/caddy/Caddyfile <<-EOF
+		cat >"$_caddy_file" <<-EOF
 $domain {
 	reverse_proxy 127.0.0.1:${v2ray_port}
 }
@@ -29,7 +29,7 @@ import sites/*
 	;;
 5)
 	if [[ $is_path ]]; then
-		cat >/etc/caddy/Caddyfile <<-EOF
+		cat >"$_caddy_file" <<-EOF
 $domain {
     reverse_proxy $proxy_is {
         header_up Host {upstream_hostport}
@@ -40,7 +40,7 @@ $domain {
 import sites/*
 		EOF
 	else
-		cat >/etc/caddy/Caddyfile <<-EOF
+		cat >"$_caddy_file" <<-EOF
 $domain {
 	reverse_proxy h2c://127.0.0.1:${v2ray_port}
 }
