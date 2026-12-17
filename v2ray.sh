@@ -153,6 +153,8 @@ _help() {
 
 	${green}v2ray update.sh $none更新 V2Ray 管理脚本
 
+	${green}v2ray firewall $none检测防火墙并按当前配置放行端口
+
 	${green}v2ray uninstall $none卸载 V2Ray
 "
 }
@@ -362,6 +364,9 @@ v | version)
 	;;
 bbr)
 	other
+	;;
+firewall)
+	firewall_sync
 	;;
 help | *)
 	_help

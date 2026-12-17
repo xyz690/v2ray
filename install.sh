@@ -857,25 +857,18 @@ install() {
 	if [[ $caddy || $v2ray_port == "80" ]]; then
 		remove_conflicting_httpd
 	fi
+	if transport_is_dynamic "$v2ray_transport"; then
+		v2ray_dynamicPort_start=${v2ray_dynamic_port_start_input}
+		v2ray_dynamicPort_end=${v2ray_dynamic_port_end_input}
+	fi
+	# 先按需放行防火墙端口，确保 Caddy 首次启动签发 ACME 证书时 80/443 可达
+	firewall_sync --quiet
 	[[ $caddy ]] && install_caddy
 
 	get_ip
 	config
 	show_config_info
-
-	stop_firewall
-}
-
-# 简单粗暴，关闭防火墙
-stop_firewall() {
-	if [[ $(command -v yum) ]] && [[ $(command -v systemctl) ]]; then
-		systemctl stop firewalld 2>/dev/null || true
-		systemctl disable firewalld.service 2>/dev/null || true
-		echo -e "\n$red 该脚本已自动关闭防火墙... $none\n"
-	elif [[ $(command -v apt-get) ]] && [[ $(command -v systemctl) ]] && [[ $(command -v ufw) ]]; then
-		ufw disable 2>/dev/null || true
-		echo -e "\n$red 该脚本已自动关闭防火墙...... $none\n"
-	fi
+	firewall_print_summary
 }
 
 uninstall() {

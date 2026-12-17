@@ -62,6 +62,13 @@ if [[ $is_uninstall_v2ray ]]; then
 
 	[[ -f /etc/network/if-pre-up.d/iptables ]] && rm -rf /etc/network/if-pre-up.d/iptables
 
+	# 删除配置目录前先按状态文件回收由本脚本放行的防火墙端口（保留 Caddy 时保留 80/443）
+	if [[ -n ${caddy:-} && -z ${is_uninstall_caddy:-} ]]; then
+		firewall_cleanup --keep-caddy
+	else
+		firewall_cleanup
+	fi
+
 	[[ -n ${v2ray_pid:-} ]] && do_service stop v2ray
 
 	rm -rf "$_v2ray_bin_dir" "$_v2ray_sh" "$v2ray_dir" "$_v2ray_log_dir"

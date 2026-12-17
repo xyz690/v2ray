@@ -20,4 +20,6 @@ if [[ -z "${_V2RAY_INIT_LOADED:-}" ]]; then
 	. "${_init_dir}/render.sh"
 	# shellcheck source=backup.sh
 	. "${_init_dir}/backup.sh"
+	# shellcheck source=firewall.sh
+	. "${_init_dir}/firewall.sh"
 fi

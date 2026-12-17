@@ -15,6 +15,7 @@ backup="${v2ray_dir}/233blog_v2ray_backup.conf"
 backup_legacy="${v2ray_dir}/233blog_v2ray_backup.txt"
 _vmess_qr_file="${v2ray_dir}/vmess_qr.json"
 _v2ray_custom_dir="${v2ray_dir}/custom"
+_v2ray_firewall_state="${v2ray_dir}/.firewall_ports"
 _v2ray_log_dir="${_prefix}/var/log/v2ray"
 
 _v2ray_sh="${_prefix}/usr/local/sbin/v2ray"

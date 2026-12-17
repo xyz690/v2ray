@@ -120,12 +120,48 @@ restart() {
 
 
 
+# 收紧 wireproxy 监听地址为仅本机回环，避免无鉴权 SOCKS5 代理暴露到公网
+harden_wireproxy_bind() {
+    local conf="" candidate=""
+    for candidate in /etc/wireguard/proxy.conf /etc/wireproxy/config.conf; do
+        if [[ -f "$candidate" ]]; then
+            conf="$candidate"
+            break
+        fi
+    done
+
+    # 若默认路径不存在，尝试从 wireproxy systemd unit 提取 -c 配置路径
+    if [[ -z "$conf" ]] && command -v systemctl >/dev/null 2>&1; then
+        candidate="$(systemctl cat wireproxy 2>/dev/null | sed -nE 's/.*ExecStart=.*-c[[:space:]]+([^[:space:]]+).*/\1/p' | head -n 1 || true)"
+        [[ -n "$candidate" && -f "$candidate" ]] && conf="$candidate"
+    fi
+
+    if [[ -n "$conf" ]] && grep -qE '^[[:space:]]*BindAddress[[:space:]]*=' "$conf"; then
+        if ! grep -qE '^[[:space:]]*BindAddress[[:space:]]*=[[:space:]]*(127\.0\.0\.1|\[::1\]):' "$conf"; then
+            sed -i -E 's|^([[:space:]]*BindAddress[[:space:]]*=[[:space:]]*).*|\1127.0.0.1:40000|' "$conf"
+            if command -v systemctl >/dev/null 2>&1; then
+                systemctl restart wireproxy >/dev/null 2>&1 || true
+                sleep 1
+            fi
+            echo -e "${green}已将 wireproxy 监听地址限制为 127.0.0.1:40000，避免本地代理暴露到公网。${none}"
+        fi
+    fi
+
+    # 审计 40000 端口监听地址，若仍绑定非回环接口则发出明确警告
+    if command -v ss >/dev/null 2>&1; then
+        if ss -lnt 2>/dev/null | awk '$4 ~ /:40000$/ && $4 !~ /^(127\.0\.0\.1|\[::1\]):40000$/ { found=1 } END { exit !found }'; then
+            echo -e "${red}安全警告: 检测到 40000 端口仍在非回环地址监听，请确认 wireproxy 配置 BindAddress = 127.0.0.1:40000 且防火墙未对外开放 40000 端口！${none}"
+        fi
+    fi
+}
+
 main() {
     # 如果安装过了 执行warp 如果没安装过install_warp_socks
     echo "0" | warp || install_warp_socks
+    harden_wireproxy_bind
 
     status_code=$(curl -Is --socks5 127.0.0.1:40000 http://www.google.com | head -n 1 | cut -d' ' -f2)
-    if [ $status_code -eq 200 ]; then
+    if [[ "$status_code" == "200" ]]; then
         echo "socks 代理开启成功"
     else
         echo "socks 代理开启失败,该脚本得更新了"

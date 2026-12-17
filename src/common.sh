@@ -162,5 +162,7 @@ remove_conflicting_httpd() {
 
 caddy_config() {
 	_load caddy-config.sh
+	# TLS 首次启用或切换协议时先放行 80/443，再重启 Caddy 签发证书
+	firewall_sync --quiet
 	do_service restart caddy
 }

@@ -246,4 +246,5 @@ config() {
 		remove_conflicting_httpd
 	fi
 	do_service restart v2ray
+	firewall_sync --quiet
 }
