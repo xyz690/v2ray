@@ -181,10 +181,22 @@ update_v2ray() {
 
 update_v2ray.sh() {
 	local latest_version=""
-	if [[ $_test ]]; then
-		latest_version="$(curl -H 'Cache-Control: no-cache' -s -L "https://raw.githubusercontent.com/xyz690/v2ray/test/v2ray.sh" | grep '_version' -m1 | cut -d\" -f2)"
+	local branch=""
+
+	# 优先通过 git 原生拉取远端元信息，避免 GitHub Raw CDN 缓存延迟，也支持离线/测试裸仓库
+	if [[ -d "${_repo_dir}/.git" ]]; then
+		branch="$(git -C "$_repo_dir" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+		[[ -z "$branch" || "$branch" == "HEAD" ]] && branch="master"
+		if git -C "$_repo_dir" fetch --depth=1 origin "$branch" >/dev/null 2>&1; then
+			latest_version="$(git -C "$_repo_dir" show FETCH_HEAD:v2ray.sh 2>/dev/null | grep '_version' -m1 | cut -d\" -f2)"
+		fi
 	else
-		latest_version="$(curl -H 'Cache-Control: no-cache' -s -L "https://raw.githubusercontent.com/xyz690/v2ray/master/v2ray.sh" | grep '_version' -m1 | cut -d\" -f2)"
+		# 兼容通过 local 模式安装（无 .git 目录）的用户
+		if [[ $_test ]]; then
+			latest_version="$(curl -H 'Cache-Control: no-cache' -s -L "https://raw.githubusercontent.com/xyz690/v2ray/test/v2ray.sh" | grep '_version' -m1 | cut -d\" -f2)"
+		else
+			latest_version="$(curl -H 'Cache-Control: no-cache' -s -L "https://raw.githubusercontent.com/xyz690/v2ray/master/v2ray.sh" | grep '_version' -m1 | cut -d\" -f2)"
+		fi
 	fi
 
 	if [[ ! $latest_version ]]; then
@@ -206,7 +218,15 @@ update_v2ray.sh() {
 		echo
 		echo -e " $green 咦...发现新版本耶....正在拼命更新.......$none"
 		echo
-		(cd "$_repo_dir" && git pull)
+		if [[ -d "${_repo_dir}/.git" ]]; then
+			if ! git -C "$_repo_dir" merge --ff-only FETCH_HEAD; then
+				echo -e "\n $red 脚本仓库更新失败，请检查本地改动或重新安装！$none \n"
+				exit 1
+			fi
+		else
+			echo -e "\n $red 当前为本地安装模式，不支持 git 自动更新，请重新拉取最新仓库后本地覆盖。$none \n"
+			exit 1
+		fi
 		cp -f "$_repo_dir/v2ray.sh" "$_v2ray_sh"
 		chmod +x "$_v2ray_sh"
 		echo

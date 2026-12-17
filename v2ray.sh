@@ -10,7 +10,7 @@ none='\e[0m'
 # 仅支持 root 运行
 [[ $(id -u) != 0 ]] && echo -e " 哎呀……请使用 ${red}root ${none}用户运行 ${yellow}~(^_^) ${none}" && exit 1
 
-_version="v3.67"
+_version="v3.70"
 
 _init_sh="${V2RAY_PREFIX:-}/etc/v2ray/233boy/v2ray/src/init.sh"
 if [[ ! -f "$_init_sh" ]]; then

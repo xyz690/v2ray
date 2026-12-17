@@ -1,0 +1,2 @@
+# 本项目为多文件 source 架构，状态变量在 backup.conf、paths.sh 与各业务模块间跨文件共享
+disable=SC2154,SC2034

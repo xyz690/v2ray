@@ -1,6 +1,6 @@
 [[ -z $ip ]] && get_ip
 if [[ $shadowsocks ]]; then
-	local ss="ss://$(echo -n "${ssciphers}:${sspass}@${ip}:${ssport}" | base64 -w 0)#ip_ss_${ip}"
+	_ss_link="ss://$(echo -n "${ssciphers}:${sspass}@${ip}:${ssport}" | base64 -w 0)#ip_ss_${ip}"
 	echo
 	echo "---------- Shadowsocks 配置信息 -------------"
 	echo
@@ -12,7 +12,7 @@ if [[ $shadowsocks ]]; then
 	echo
 	echo -e "$yellow 加密协议 = $cyan${ssciphers}$none"
 	echo
-	echo -e "$yellow SS 链接 = ${cyan}$ss$none"
+	echo -e "$yellow SS 链接 = ${cyan}${_ss_link}$none"
 	echo
 	echo -e " 备注: $red Shadowsocks Win 4.0.6 $none 客户端可能无法识别该 SS 链接"
 	echo
@@ -20,4 +20,5 @@ if [[ $shadowsocks ]]; then
 	echo
 	echo -e "${yellow}免被墙..推荐使用JMS: ${cyan}https://www.itblogcn.com/article/1012.html${none}"
 	echo
+	unset _ss_link
 fi

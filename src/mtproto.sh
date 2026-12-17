@@ -14,6 +14,7 @@ _view_mtproto_info() {
 		_mtproto_ask
 	fi
 }
+
 _mtproto_info() {
 	[[ -z $ip ]] && get_ip
 	echo
@@ -28,9 +29,9 @@ _mtproto_info() {
 	echo -e "$yellow Telegram 代理配置链接 = ${cyan}https://t.me/proxy?server=${ip}&port=${mtproto_port}&secret=${mtproto_secret}$none"
 	echo
 }
+
 _mtproto_main() {
 	if [[ $mtproto ]]; then
-
 		while :; do
 			echo
 			echo -e "$yellow 1. $none查看 Telegram MTProto 配置信息"
@@ -41,7 +42,7 @@ _mtproto_main() {
 			echo
 			echo -e "$yellow 4. $none关闭 Telegram MTProto"
 			echo
-			read -p "$(echo -e "请选择 [${magenta}1-4$none]:")" _opt
+			read -rp "$(echo -e "请选择 [${magenta}1-4$none]:")" _opt
 			if [[ -z $_opt ]]; then
 				error
 			else
@@ -67,12 +68,12 @@ _mtproto_main() {
 					;;
 				esac
 			fi
-
 		done
 	else
 		_mtproto_ask
 	fi
 }
+
 _mtproto_ask() {
 	echo
 	echo
@@ -82,14 +83,13 @@ _mtproto_ask() {
 	new_mtproto_secret="dd$(date | md5sum | cut -c-30)"
 	while :; do
 		echo -e "是否配置 ${yellow}Telegram MTProto${none} [${magenta}Y/N$none]"
-		read -p "$(echo -e "(默认 [${cyan}N$none]):") " new_mtproto
+		read -rp "$(echo -e "(默认 [${cyan}N$none]):") " new_mtproto
 		[[ -z "$new_mtproto" ]] && new_mtproto="n"
 		if [[ "$new_mtproto" == [Yy] ]]; then
 			echo
 			mtproto=true
 			mtproto_port_config
 			pause
-			open_port $new_mtproto_port
 			backup_config +mtproto
 			mtproto_port=$new_mtproto_port
 			mtproto_secret=$new_mtproto_secret
@@ -105,15 +105,14 @@ _mtproto_ask() {
 		else
 			error
 		fi
-
 	done
 }
+
 disable_mtproto() {
 	echo
-
 	while :; do
 		echo -e "是否关闭 ${yellow}Telegram MTProto${none} [${magenta}Y/N$none]"
-		read -p "$(echo -e "(默认 [${cyan}N$none]):") " y_n
+		read -rp "$(echo -e "(默认 [${cyan}N$none]):") " y_n
 		[[ -z "$y_n" ]] && y_n="n"
 		if [[ "$y_n" == [Yy] ]]; then
 			echo
@@ -123,7 +122,6 @@ disable_mtproto() {
 			echo
 			pause
 			backup_config -mtproto
-			del_port $mtproto_port
 			mtproto=''
 			config
 			echo
@@ -140,49 +138,51 @@ disable_mtproto() {
 		else
 			error
 		fi
-
 	done
 }
+
+_check_mtproto_port_conflict() {
+	local p=$1
+	if transport_is_tls "$v2ray_transport" && [[ $p == "80" || $p == "443" ]]; then
+		echo
+		echo -e "由于你已选择了 ${green}WebSocket + TLS ${none}或${green} HTTP/2${none} 传输协议."
+		echo
+		echo -e "所以不能选择 ${magenta}80${none} 或 ${magenta}443${none} 端口"
+		error
+		return 1
+	elif [[ $dynamicPort ]] && ((p >= v2ray_dynamicPort_start && p <= v2ray_dynamicPort_end)); then
+		echo
+		echo -e " 抱歉，此端口和 V2Ray 动态端口 冲突，当前 V2Ray 动态端口范围为：${cyan}$port_range${none}"
+		error
+		return 1
+	elif [[ $shadowsocks && $p == "$ssport" ]]; then
+		echo
+		echo -e "抱歉, 此端口跟 Shadowsocks 端口冲突...当前 Shadowsocks 端口: ${cyan}$ssport$none"
+		error
+		return 1
+	elif [[ $socks && $p == "$socks_port" ]]; then
+		echo
+		echo -e "抱歉, 此端口跟 Socks 端口冲突...当前 Socks 端口: ${cyan}$socks_port$none"
+		error
+		return 1
+	fi
+	return 0
+}
+
 mtproto_port_config() {
-	local random=$(shuf -i20001-65535 -n1)
+	local random
+	random="$(shuf -i20001-65535 -n1)"
 	echo
 	while :; do
-		echo -e "请输入 "$yellow"Telegram MTProto"$none" 端口 ["$magenta"1-65535"$none"]，不能和 "$yellow"V2Ray"$none" 端口相同"
-		read -p "$(echo -e "(默认端口: ${cyan}${random}$none):") " new_mtproto_port
-		[ -z "$new_mtproto_port" ] && new_mtproto_port=$random
-		case $new_mtproto_port in
-		$v2ray_port)
+		echo -e "请输入 ${yellow}Telegram MTProto${none} 端口 [${magenta}1-65535${none}]，不能和 ${yellow}V2Ray${none} 端口相同"
+		read -rp "$(echo -e "(默认端口: ${cyan}${random}$none):") " new_mtproto_port
+		[[ -z "$new_mtproto_port" ]] && new_mtproto_port=$random
+		if [[ "$new_mtproto_port" == "$v2ray_port" ]]; then
 			echo
 			echo " 不能和 V2Ray 端口一毛一样...."
 			error
-			;;
-		[1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-5][0-9][0-9][0-9][0-9] | 6[0-4][0-9][0-9][0-9] | 65[0-4][0-9][0-9] | 655[0-3][0-5])
-			if [[ $v2ray_transport == [45] ]]; then
-				local tls=ture
-			fi
-			if [[ $tls && $new_mtproto_port == "80" ]] || [[ $tls && $new_mtproto_port == "443" ]]; then
-				echo
-				echo -e "由于你已选择了 "$green"WebSocket + TLS $none或$green HTTP/2"$none" 传输协议."
-				echo
-				echo -e "所以不能选择 "$magenta"80"$none" 或 "$magenta"443"$none" 端口"
-				error
-			elif [[ $dynamicPort ]] && [[ $v2ray_dynamicPort_start == $new_mtproto_port || $v2ray_dynamicPort_end == $new_mtproto_port ]]; then
-				echo
-				echo -e " 抱歉，此端口和 V2Ray 动态端口 冲突，当前 V2Ray 动态端口范围为：${cyan}$port_range${none}"
-				error
-			elif [[ $dynamicPort ]] && [[ $v2ray_dynamicPort_start -lt $new_mtproto_port && $new_mtproto_port -le $v2ray_dynamicPort_end ]]; then
-				echo
-				echo -e " 抱歉，此端口和 V2Ray 动态端口 冲突，当前 V2Ray 动态端口范围为：${cyan}$port_range${none}"
-				error
-			elif [[ $shadowsocks && $new_mtproto_port == $ssport ]]; then
-				echo
-				echo -e "抱歉, 此端口跟 Shadowsocks 端口冲突...当前 Shadowsocks 端口: ${cyan}$ssport$none"
-				error
-			elif [[ $socks && $new_mtproto_port == $socks_port ]]; then
-				echo
-				echo -e "抱歉, 此端口跟 Socks 端口冲突...当前 Socks 端口: ${cyan}$socks_port$none"
-				error
-			else
+		elif is_valid_port "$new_mtproto_port"; then
+			if _check_mtproto_port_conflict "$new_mtproto_port"; then
 				echo
 				echo
 				echo -e "$yellow Telegram MTProto 端口 = $cyan$new_mtproto_port$none"
@@ -190,21 +190,18 @@ mtproto_port_config() {
 				echo
 				break
 			fi
-			;;
-		*)
+		else
 			error
-			;;
-		esac
-
+		fi
 	done
-
 }
+
 change_mtproto_secret() {
 	new_mtproto_secret="dd$(date | md5sum | cut -c-30)"
 	echo
 	while :; do
-		read -p "$(echo -e "是否更改 ${yellow}Telegram MTProto 密钥${none} [${magenta}Y/N$none]"): " y_n
-		[ -z "$y_n" ] && error && continue
+		read -rp "$(echo -e "是否更改 ${yellow}Telegram MTProto 密钥${none} [${magenta}Y/N$none]"): " y_n
+		[[ -z "$y_n" ]] && error && continue
 		case $y_n in
 		n | N)
 			echo
@@ -229,53 +226,26 @@ change_mtproto_secret() {
 		esac
 	done
 }
+
 change_mtproto_port() {
 	echo
 	while :; do
-		echo -e "请输入新的 "$yellow"Telegram MTProto"$none" 端口 ["$magenta"1-65535"$none"]"
-		read -p "$(echo -e "(当前端口: ${cyan}${mtproto_port}$none):") " new_mtproto_port
-		[ -z "$new_mtproto_port" ] && error && continue
-		case $new_mtproto_port in
-		$mtproto_port)
+		echo -e "请输入新的 ${yellow}Telegram MTProto${none} 端口 [${magenta}1-65535${none}]"
+		read -rp "$(echo -e "(当前端口: ${cyan}${mtproto_port}$none):") " new_mtproto_port
+		[[ -z "$new_mtproto_port" ]] && error && continue
+		if [[ "$new_mtproto_port" == "$mtproto_port" ]]; then
 			echo
 			echo " 不能跟当前端口一毛一样...."
 			error
-			;;
-		$v2ray_port)
+		elif [[ "$new_mtproto_port" == "$v2ray_port" ]]; then
 			echo
 			echo " 不能和 V2Ray 端口一毛一样...."
 			error
-			;;
-		[1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-5][0-9][0-9][0-9][0-9] | 6[0-4][0-9][0-9][0-9] | 65[0-4][0-9][0-9] | 655[0-3][0-5])
-			if [[ $v2ray_transport == [45] ]]; then
-				local tls=ture
-			fi
-			if [[ $tls && $new_mtproto_port == "80" ]] || [[ $tls && $new_mtproto_port == "443" ]]; then
-				echo
-				echo -e "由于你已选择了 "$green"WebSocket + TLS $none或$green HTTP/2"$none" 传输协议."
-				echo
-				echo -e "所以不能选择 "$magenta"80"$none" 或 "$magenta"443"$none" 端口"
-				error
-			elif [[ $dynamicPort ]] && [[ $v2ray_dynamicPort_start == $new_mtproto_port || $v2ray_dynamicPort_end == $new_mtproto_port ]]; then
-				echo
-				echo -e " 抱歉，此端口和 V2Ray 动态端口 冲突，当前 V2Ray 动态端口范围为：${cyan}$port_range${none}"
-				error
-			elif [[ $dynamicPort ]] && [[ $v2ray_dynamicPort_start -lt $new_mtproto_port && $new_mtproto_port -le $v2ray_dynamicPort_end ]]; then
-				echo
-				echo -e " 抱歉，此端口和 V2Ray 动态端口 冲突，当前 V2Ray 动态端口范围为：${cyan}$port_range${none}"
-				error
-			elif [[ $shadowsocks && $new_mtproto_port == $ssport ]]; then
-				echo
-				echo -e "抱歉, 此端口跟 Shadowsocks 端口冲突...当前 Shadowsocks 端口: ${cyan}$ssport$none"
-				error
-			elif [[ $socks && $new_mtproto_port == $socks_port ]]; then
-				echo
-				echo -e "抱歉, 此端口跟 Socks 端口冲突...当前 Socks 端口: ${cyan}$socks_port$none"
-				error
-			else
+		elif is_valid_port "$new_mtproto_port"; then
+			if _check_mtproto_port_conflict "$new_mtproto_port"; then
 				echo
 				echo
-				echo -e "$yellow socks 端口 = $cyan$new_mtproto_port$none"
+				echo -e "$yellow Telegram MTProto 端口 = $cyan$new_mtproto_port$none"
 				echo "----------------------------------------------------------------"
 				echo
 				pause
@@ -286,12 +256,8 @@ change_mtproto_port() {
 				_mtproto_info
 				break
 			fi
-			;;
-		*)
+		else
 			error
-			;;
-		esac
-
+		fi
 	done
-
 }

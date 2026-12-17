@@ -106,7 +106,7 @@ edit_v2ray_config() {
             }] + .outbounds[1:1]' > $configPath
 
         echo -e "${green}修改后的配置:${none}\n"
-        echo $(cat temp.json)
+        cat "$configPath"
 
         echo -e "${green}修改成功! 执行warp查看信息.${none}\n"
     fi

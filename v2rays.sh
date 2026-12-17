@@ -6,7 +6,7 @@ HELP=0
 REMOVE=0
 
 #######get params#########
-while [[ $# > 0 ]];do
+while [[ $# -gt 0 ]]; do
     key="$1"
     case $key in
         --remove)

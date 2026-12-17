@@ -744,7 +744,7 @@ install_v2ray() {
 			exit 1
 		fi
 		mkdir -p "$_repo_dir"
-		cp -rf "$(pwd)"/* "$_repo_dir"
+		cp -Rf "$(pwd)"/* "$_repo_dir"
 	else
 		pushd /tmp >/dev/null || exit 1
 		if ! git clone "$_repo_url" -b "$_gitbranch" "$_repo_dir" --depth=1; then

@@ -5,6 +5,7 @@ _view_socks_info() {
 		_socks_ask
 	fi
 }
+
 _socks_info() {
 	[[ -z $ip ]] && get_ip
 	echo
@@ -21,9 +22,9 @@ _socks_info() {
 	echo -e "$yellow Telegram 代理配置链接 = ${cyan}tg://socks?server=${ip}&port=${socks_port}&user=${socks_username}&pass=${socks_userpass}$none"
 	echo
 }
+
 _socks_main() {
 	if [[ $socks ]]; then
-
 		while :; do
 			echo
 			echo -e "$yellow 1. $none查看 Socks 配置信息"
@@ -36,7 +37,7 @@ _socks_main() {
 			echo
 			echo -e "$yellow 5. $none关闭 Socks"
 			echo
-			read -p "$(echo -e "请选择 [${magenta}1-4$none]:")" _opt
+			read -rp "$(echo -e "请选择 [${magenta}1-5$none]:")" _opt
 			if [[ -z $_opt ]]; then
 				error
 			else
@@ -66,12 +67,12 @@ _socks_main() {
 					;;
 				esac
 			fi
-
 		done
 	else
 		_socks_ask
 	fi
 }
+
 _socks_ask() {
 	echo
 	echo
@@ -81,7 +82,7 @@ _socks_ask() {
 
 	while :; do
 		echo -e "是否配置 ${yellow}Socks${none} [${magenta}Y/N$none]"
-		read -p "$(echo -e "(默认 [${cyan}N$none]):") " new_socks
+		read -rp "$(echo -e "(默认 [${cyan}N$none]):") " new_socks
 		[[ -z "$new_socks" ]] && new_socks="n"
 		if [[ "$new_socks" == [Yy] ]]; then
 			echo
@@ -90,7 +91,6 @@ _socks_ask() {
 			socks_user_config
 			socks_pass_config
 			pause
-			# open_port $new_socks_port
 			backup_config +socks
 			socks_port=$new_socks_port
 			socks_username=$new_socks_username
@@ -107,15 +107,14 @@ _socks_ask() {
 		else
 			error
 		fi
-
 	done
 }
+
 disable_socks() {
 	echo
-
 	while :; do
 		echo -e "是否关闭 ${yellow}Socks${none} [${magenta}Y/N$none]"
-		read -p "$(echo -e "(默认 [${cyan}N$none]):") " y_n
+		read -rp "$(echo -e "(默认 [${cyan}N$none]):") " y_n
 		[[ -z "$y_n" ]] && y_n="n"
 		if [[ "$y_n" == [Yy] ]]; then
 			echo
@@ -125,7 +124,6 @@ disable_socks() {
 			echo
 			pause
 			backup_config -socks
-			# del_port $socks_port
 			socks=''
 			config
 			echo
@@ -142,49 +140,51 @@ disable_socks() {
 		else
 			error
 		fi
-
 	done
 }
+
+_check_socks_port_conflict() {
+	local p=$1
+	if transport_is_tls "$v2ray_transport" && [[ $p == "80" || $p == "443" ]]; then
+		echo
+		echo -e "由于你已选择了 ${green}WebSocket + TLS ${none}或${green} HTTP/2${none} 传输协议."
+		echo
+		echo -e "所以不能选择 ${magenta}80${none} 或 ${magenta}443${none} 端口"
+		error
+		return 1
+	elif [[ $dynamicPort ]] && ((p >= v2ray_dynamicPort_start && p <= v2ray_dynamicPort_end)); then
+		echo
+		echo -e " 抱歉，此端口和 V2Ray 动态端口 冲突，当前 V2Ray 动态端口范围为：${cyan}$port_range${none}"
+		error
+		return 1
+	elif [[ $shadowsocks && $p == "$ssport" ]]; then
+		echo
+		echo -e "抱歉, 此端口跟 Shadowsocks 端口冲突...当前 Shadowsocks 端口: ${cyan}$ssport$none"
+		error
+		return 1
+	elif [[ $mtproto && $p == "$mtproto_port" ]]; then
+		echo
+		echo -e "抱歉, 此端口跟 MTProto 端口冲突...当前 MTProto 端口: ${cyan}$mtproto_port$none"
+		error
+		return 1
+	fi
+	return 0
+}
+
 socks_port_config() {
-	local random=$(shuf -i20001-65535 -n1)
+	local random
+	random="$(shuf -i20001-65535 -n1)"
 	echo
 	while :; do
-		echo -e "请输入 "$yellow"Socks"$none" 端口 ["$magenta"1-65535"$none"]，不能和 "$yellow"V2Ray"$none" 端口相同"
-		read -p "$(echo -e "(默认端口: ${cyan}${random}$none):") " new_socks_port
-		[ -z "$new_socks_port" ] && new_socks_port=$random
-		case $new_socks_port in
-		$v2ray_port)
+		echo -e "请输入 ${yellow}Socks${none} 端口 [${magenta}1-65535${none}]，不能和 ${yellow}V2Ray${none} 端口相同"
+		read -rp "$(echo -e "(默认端口: ${cyan}${random}$none):") " new_socks_port
+		[[ -z "$new_socks_port" ]] && new_socks_port=$random
+		if [[ "$new_socks_port" == "$v2ray_port" ]]; then
 			echo
 			echo " 不能和 V2Ray 端口一毛一样...."
 			error
-			;;
-		[1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-5][0-9][0-9][0-9][0-9] | 6[0-4][0-9][0-9][0-9] | 65[0-4][0-9][0-9] | 655[0-3][0-5])
-			if [[ $v2ray_transport == [45] ]]; then
-				local tls=ture
-			fi
-			if [[ $tls && $new_socks_port == "80" ]] || [[ $tls && $new_socks_port == "443" ]]; then
-				echo
-				echo -e "由于你已选择了 "$green"WebSocket + TLS $none或$green HTTP/2"$none" 传输协议."
-				echo
-				echo -e "所以不能选择 "$magenta"80"$none" 或 "$magenta"443"$none" 端口"
-				error
-			elif [[ $dynamicPort ]] && [[ $v2ray_dynamicPort_start == $new_socks_port || $v2ray_dynamicPort_end == $new_socks_port ]]; then
-				echo
-				echo -e " 抱歉，此端口和 V2Ray 动态端口 冲突，当前 V2Ray 动态端口范围为：${cyan}$port_range${none}"
-				error
-			elif [[ $dynamicPort ]] && [[ $v2ray_dynamicPort_start -lt $new_socks_port && $new_socks_port -le $v2ray_dynamicPort_end ]]; then
-				echo
-				echo -e " 抱歉，此端口和 V2Ray 动态端口 冲突，当前 V2Ray 动态端口范围为：${cyan}$port_range${none}"
-				error
-			elif [[ $shadowsocks && $new_socks_port == $ssport ]]; then
-				echo
-				echo -e "抱歉, 此端口跟 Shadowsocks 端口冲突...当前 Shadowsocks 端口: ${cyan}$ssport$none"
-				error
-			elif [[ $mtproto && $new_socks_port == $mtproto_port ]]; then
-				echo
-				echo -e "抱歉, 此端口跟 MTProto 端口冲突...当前 MTProto 端口: ${cyan}$mtproto_port$none"
-				error
-			else
+		elif is_valid_port "$new_socks_port"; then
+			if _check_socks_port_conflict "$new_socks_port"; then
 				echo
 				echo
 				echo -e "$yellow Socks 端口 = $cyan$new_socks_port$none"
@@ -192,20 +192,17 @@ socks_port_config() {
 				echo
 				break
 			fi
-			;;
-		*)
+		else
 			error
-			;;
-		esac
-
+		fi
 	done
-
 }
+
 socks_user_config() {
 	echo
 	while :; do
-		read -p "$(echo -e "请输入$yellow用户名$none...(默认用户名: ${cyan}233blog$none)"): " new_socks_username
-		[ -z "$new_socks_username" ] && new_socks_username="233blog"
+		read -rp "$(echo -e "请输入${yellow}用户名${none}...(默认用户名: ${cyan}233blog$none)"): " new_socks_username
+		[[ -z "$new_socks_username" ]] && new_socks_username="233blog"
 		case $new_socks_username in
 		*[/$]* | *\&*)
 			echo
@@ -223,13 +220,13 @@ socks_user_config() {
 			;;
 		esac
 	done
-
 }
+
 socks_pass_config() {
 	echo
 	while :; do
-		read -p "$(echo -e "请输入$yellow密码$none...(默认密码: ${cyan}233blog.com$none)"): " new_socks_userpass
-		[ -z "$new_socks_userpass" ] && new_socks_userpass="233blog.com"
+		read -rp "$(echo -e "请输入${yellow}密码${none}...(默认密码: ${cyan}233blog.com$none)"): " new_socks_userpass
+		[[ -z "$new_socks_userpass" ]] && new_socks_userpass="233blog.com"
 		case $new_socks_userpass in
 		*[/$]* | *\&*)
 			echo
@@ -248,13 +245,14 @@ socks_pass_config() {
 		esac
 	done
 }
+
 change_socks_user_config() {
 	echo
 	while :; do
-		read -p "$(echo -e "请输入$yellow用户名$none...(当前用户名: ${cyan}$socks_username$none)"): " new_socks_username
-		[ -z "$new_socks_username" ] && error && continue
+		read -rp "$(echo -e "请输入${yellow}用户名${none}...(当前用户名: ${cyan}$socks_username$none)"): " new_socks_username
+		[[ -z "$new_socks_username" ]] && error && continue
 		case $new_socks_username in
-		$socks_username)
+		"$socks_username")
 			echo
 			echo -e " 大佬...跟 当前用户名 一毛一样啊...修改个鸡鸡哦 "
 			echo
@@ -283,13 +281,14 @@ change_socks_user_config() {
 		esac
 	done
 }
+
 change_socks_pass_config() {
 	echo
 	while :; do
-		read -p "$(echo -e "请输入$yellow密码$none...(当前密码: ${cyan}$socks_userpass$none)"): " new_socks_userpass
-		[ -z "$new_socks_userpass" ] && error && continue
+		read -rp "$(echo -e "请输入${yellow}密码${none}...(当前密码: ${cyan}$socks_userpass$none)"): " new_socks_userpass
+		[[ -z "$new_socks_userpass" ]] && error && continue
 		case $new_socks_userpass in
-		$socks_userpass)
+		"$socks_userpass")
 			echo
 			echo -e " 大佬...跟 当前密码 一毛一样啊...修改个鸡鸡哦 "
 			echo
@@ -318,50 +317,23 @@ change_socks_pass_config() {
 		esac
 	done
 }
+
 change_socks_port_config() {
 	echo
 	while :; do
-		echo -e "请输入新的 "$yellow"Socks"$none" 端口 ["$magenta"1-65535"$none"]"
-		read -p "$(echo -e "(当前端口: ${cyan}${socks_port}$none):") " new_socks_port
-		[ -z "$new_socks_port" ] && error && continue
-		case $new_socks_port in
-		$socks_port)
+		echo -e "请输入新的 ${yellow}Socks${none} 端口 [${magenta}1-65535${none}]"
+		read -rp "$(echo -e "(当前端口: ${cyan}${socks_port}$none):") " new_socks_port
+		[[ -z "$new_socks_port" ]] && error && continue
+		if [[ "$new_socks_port" == "$socks_port" ]]; then
 			echo
 			echo " 不能和当前端口一毛一样...."
 			error
-			;;
-		$v2ray_port)
+		elif [[ "$new_socks_port" == "$v2ray_port" ]]; then
 			echo
 			echo " 不能和 V2Ray 端口一毛一样...."
 			error
-			;;
-		[1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-5][0-9][0-9][0-9][0-9] | 6[0-4][0-9][0-9][0-9] | 65[0-4][0-9][0-9] | 655[0-3][0-5])
-			if [[ $v2ray_transport == [45] ]]; then
-				local tls=ture
-			fi
-			if [[ $tls && $new_socks_port == "80" ]] || [[ $tls && $new_socks_port == "443" ]]; then
-				echo
-				echo -e "由于你已选择了 "$green"WebSocket + TLS $none或$green HTTP/2"$none" 传输协议."
-				echo
-				echo -e "所以不能选择 "$magenta"80"$none" 或 "$magenta"443"$none" 端口"
-				error
-			elif [[ $dynamicPort ]] && [[ $v2ray_dynamicPort_start == $new_socks_port || $v2ray_dynamicPort_end == $new_socks_port ]]; then
-				echo
-				echo -e " 抱歉，此端口和 V2Ray 动态端口 冲突，当前 V2Ray 动态端口范围为：${cyan}$port_range${none}"
-				error
-			elif [[ $dynamicPort ]] && [[ $v2ray_dynamicPort_start -lt $new_socks_port && $new_socks_port -le $v2ray_dynamicPort_end ]]; then
-				echo
-				echo -e " 抱歉，此端口和 V2Ray 动态端口 冲突，当前 V2Ray 动态端口范围为：${cyan}$port_range${none}"
-				error
-			elif [[ $shadowsocks && $new_socks_port == $ssport ]]; then
-				echo
-				echo -e "抱歉, 此端口跟 Shadowsocks 端口冲突...当前 Shadowsocks 端口: ${cyan}$ssport$none"
-				error
-			elif [[ $mtproto && $new_socks_port == $mtproto_port ]]; then
-				echo
-				echo -e "抱歉, 此端口跟 MTProto 端口冲突...当前 MTProto 端口: ${cyan}$mtproto_port$none"
-				error
-			else
+		elif is_valid_port "$new_socks_port"; then
+			if _check_socks_port_conflict "$new_socks_port"; then
 				echo
 				echo
 				echo -e "$yellow socks 端口 = $cyan$new_socks_port$none"
@@ -375,12 +347,8 @@ change_socks_port_config() {
 				_socks_info
 				break
 			fi
-			;;
-		*)
+		else
 			error
-			;;
-		esac
-
+		fi
 	done
-
 }
