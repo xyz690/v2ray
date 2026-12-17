@@ -26,7 +26,7 @@ create_vmess_URL_config() {
 		EOF
 	elif [[ $v2ray_transport == 33 ]]; then
 		cat >"$_vmess_qr_file" <<-EOF
-			vless://${v2ray_id}@${domain}:443?encryption=none&security=tls&type=ws&host=${domain}&path=${_path}#233v2_${domain}
+			vless://${v2ray_id}@${domain}:443?encryption=none&security=tls&sni=${domain}&type=ws&host=${domain}&path=${_path}#233v2_${domain}
 		EOF
 	else
 		[[ -z $ip ]] && get_ip

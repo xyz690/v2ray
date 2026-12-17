@@ -168,11 +168,6 @@ _check_ss_port_conflict() {
 		echo -e "抱歉, 此端口跟 Socks 端口冲突...当前 Socks 端口: ${cyan}$socks_port$none"
 		error
 		return 1
-	elif [[ $mtproto && $p == "$mtproto_port" ]]; then
-		echo
-		echo -e "抱歉, 此端口跟 MTProto 端口冲突...当前 MTProto 端口: ${cyan}$mtproto_port$none"
-		error
-		return 1
 	fi
 	return 0
 }

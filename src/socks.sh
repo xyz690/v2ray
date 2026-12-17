@@ -162,11 +162,6 @@ _check_socks_port_conflict() {
 		echo -e "抱歉, 此端口跟 Shadowsocks 端口冲突...当前 Shadowsocks 端口: ${cyan}$ssport$none"
 		error
 		return 1
-	elif [[ $mtproto && $p == "$mtproto_port" ]]; then
-		echo
-		echo -e "抱歉, 此端口跟 MTProto 端口冲突...当前 MTProto 端口: ${cyan}$mtproto_port$none"
-		error
-		return 1
 	fi
 	return 0
 }

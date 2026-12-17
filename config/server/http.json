@@ -57,13 +57,13 @@
 				"enabled": true,
 				"destOverride": [
 					"http",
-					"tls"
+					"tls",
+					"quic"
 				]
 			}
 		}
 		//include_ss
 		//include_socks
-		//include_mtproto
 		//include_in_config
 		//
 	],
@@ -79,40 +79,34 @@
 			"protocol": "blackhole",
 			"settings": {},
 			"tag": "blocked"
-        }
+		}
 		//include_out_config
 		//
 	],
 	"dns": {
 		"servers": [
+			"https+local://1.1.1.1/dns-query",
 			"https+local://8.8.8.8/dns-query",
-			"8.8.8.8",
 			"1.1.1.1",
+			"8.8.8.8",
 			"localhost"
 		]
 	},
 	"routing": {
-		"domainStrategy": "IPOnDemand",
+		"domainStrategy": "IPIfNonMatch",
 		"rules": [
-            {
-                "type": "field",
-                "ip": [
-                    "geoip:private"
-                ],
-                "outboundTag": "blocked"
-            }
+			{
+				"type": "field",
+				"ip": [
+					"geoip:private"
+				],
+				"outboundTag": "blocked"
+			}
 			//include_ban_xx
 			//include_ban_bt
 			//include_ban_ad
 			//include_rules
 			//
 		]
-	},
-	"transport": {
-		"kcpSettings": {
-            "uplinkCapacity": 100,
-            "downlinkCapacity": 100,
-            "congestion": true
-        }
 	}
 }

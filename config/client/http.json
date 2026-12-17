@@ -34,16 +34,15 @@
                                     "www.amazon.com"
                                 ],
                                 "User-Agent": [
-                                    "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/55.0.2883.75 Safari/537.36",
-                                    "Mozilla/5.0 (Windows NT 6.3; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/61.0.3163.100 Safari/537.36",
-                                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/62.0.3202.75 Safari/537.36",
-                                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:57.0) Gecko/20100101 Firefox/57.0"
+                                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0"
                                 ],
                                 "Accept": [
-                                    "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8"
+                                    "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"
                                 ],
-                                "Accept-language": [
-                                    "zh-CN,zh;q=0.8,en-US;q=0.6,en;q=0.4"
+                                "Accept-Language": [
+                                    "zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7"
                                 ],
                                 "Accept-Encoding": [
                                     "gzip, deflate, br"
@@ -51,14 +50,16 @@
                                 "Cache-Control": [
                                     "no-cache"
                                 ],
-                                "Pragma": "no-cache"
+                                "Pragma": [
+                                    "no-cache"
+                                ]
                             }
                         }
                     }
                 }
             },
             "mux": {
-                "enabled": true
+                "enabled": false
             }
         },
         {
@@ -67,9 +68,9 @@
             "tag": "direct"
         },
         {
-			"protocol": "blackhole",
-			"settings": {},
-			"tag": "blocked"
+            "protocol": "blackhole",
+            "settings": {},
+            "tag": "blocked"
         },
         {
             "protocol": "dns",
@@ -78,20 +79,26 @@
     ],
     "inbounds": [
         {
-            "port": "1099",
+            "port": 1099,
+            "listen": "127.0.0.1",
             "protocol": "dokodemo-door",
             "settings": {
-              "network": "tcp,udp",
-              "timeout": 0,
-              "followRedirect": true
+                "network": "tcp,udp",
+                "timeout": 0,
+                "followRedirect": true
             },
             "sniffing": {
-              "enabled": true,
-              "destOverride": ["http", "tls"]
+                "enabled": true,
+                "destOverride": [
+                    "http",
+                    "tls",
+                    "quic"
+                ]
             }
         },
         {
             "port": 2133,
+            "listen": "127.0.0.1",
             "tag": "dns-in",
             "protocol": "dokodemo-door",
             "settings": {
@@ -103,6 +110,7 @@
         },
         {
             "port": 2333,
+            "listen": "127.0.0.1",
             "protocol": "socks",
             "settings": {
                 "auth": "noauth",
@@ -111,11 +119,9 @@
         },
         {
             "port": 6666,
+            "listen": "127.0.0.1",
             "protocol": "http",
-            "settings": {
-                "auth": "noauth",
-                "udp": true
-            }
+            "settings": {}
         }
     ],
     "dns": {
@@ -124,17 +130,17 @@
                 "address": "119.29.29.29",
                 "port": 53,
                 "domains": [
-                  "geosite:cn"
+                    "geosite:cn"
                 ],
                 "expectIPs": [
-                  "geoip:cn"
+                    "geoip:cn"
                 ]
-              },
-              {
+            },
+            {
                 "address": "1.1.1.1",
                 "port": 53,
                 "domains": [
-                  "geosite:geolocation-!cn"
+                    "geosite:geolocation-!cn"
                 ]
             },
             "8.8.8.8",
@@ -142,7 +148,7 @@
         ]
     },
     "routing": {
-        "domainStrategy": "IPOnDemand",	
+        "domainStrategy": "IPIfNonMatch",
         "rules": [
             {
                 "type": "field",
@@ -152,12 +158,12 @@
                 "outboundTag": "dns-out"
             },
             {
-				"type": "field",
-				"ip": [
-					"geoip:private"
-				],
-				"outboundTag": "blocked"
-			},
+                "type": "field",
+                "ip": [
+                    "geoip:private"
+                ],
+                "outboundTag": "direct"
+            },
             {
                 "type": "field",
                 "ip": [

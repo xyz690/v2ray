@@ -81,16 +81,9 @@ change_v2ray_config() {
 }
 
 change_v2ray_port() {
-	if [[ $v2ray_transport == 4 ]]; then
+	if transport_is_tls "$v2ray_transport"; then
 		echo
-		echo -e " 由于你目前使用的是$yellow WebSocket + TLS $none传输协议...所以修不修改 V2Ray 端口没有什么不一样的"
-		echo
-		echo " 如果你想要使用其他端口...可以先修改 V2Ray 的传输协议..之后再修改 V2Ray 端口"
-		echo
-		change_v2ray_transport_ask
-	elif [[ $v2ray_transport == 5 ]]; then
-		echo
-		echo -e " 由于你目前使用的是$yellow HTTP/2 $none传输协议...所以修不修改 V2Ray 端口没有什么不一样的"
+		echo -e " 由于你目前使用的是$yellow $(transport_name "$v2ray_transport") $none传输协议...所以修不修改 V2Ray 端口没有什么不一样的"
 		echo
 		echo " 如果你想要使用其他端口...可以先修改 V2Ray 的传输协议..之后再修改 V2Ray 端口"
 		echo
@@ -117,10 +110,6 @@ change_v2ray_port() {
 				elif [[ $socks && $v2ray_port_opt == "$socks_port" ]]; then
 					echo
 					echo -e "抱歉, 此端口跟 Socks 端口冲突...当前 Socks 端口: ${cyan}$socks_port$none"
-					error
-				elif [[ $mtproto && $v2ray_port_opt == "$mtproto_port" ]]; then
-					echo
-					echo -e "抱歉, 此端口跟 MTProto 端口冲突...当前 MTProto 端口: ${cyan}$mtproto_port$none"
 					error
 				else
 					echo
@@ -203,12 +192,6 @@ change_v2ray_transport() {
 				echo -e " 抱歉...如果你想要使用${cyan} ${transport[$v2ray_transport_opt - 1]} $none传输协议.. ${red}Socks 端口不能为 80 或者 443 ...$none"
 				echo
 				echo -e " 当前 Socks 端口: ${cyan}$socks_port$none"
-				error
-			elif [[ $mtproto ]] && [[ $mtproto_port == "80" || $mtproto_port == "443" ]]; then
-				echo
-				echo -e " 抱歉...如果你想要使用${cyan} ${transport[$v2ray_transport_opt - 1]} $none传输协议.. ${red}MTProto 端口不能为 80 或者 443 ...$none"
-				echo
-				echo -e " 当前 MTProto 端口: ${cyan}$mtproto_port$none"
 				error
 			else
 				echo
@@ -538,10 +521,6 @@ _prompt_dynamic_port_start() {
 				echo
 				echo -e "抱歉, 此端口跟 Socks 端口冲突...当前 Socks 端口: ${cyan}$socks_port$none"
 				error
-			elif [[ $mtproto && $v2ray_dynamic_port_start_input == "$mtproto_port" ]]; then
-				echo
-				echo -e "抱歉, 此端口跟 MTProto 端口冲突...当前 MTProto 端口: ${cyan}$mtproto_port$none"
-				error
 			else
 				echo
 				echo
@@ -558,11 +537,9 @@ _prompt_dynamic_port_start() {
 	lt_v2ray_port=""
 	lt_ssport=""
 	lt_socks_port=""
-	lt_mtproto_port=""
 	((v2ray_dynamic_port_start_input < v2ray_port)) && lt_v2ray_port=true
 	[[ $shadowsocks ]] && ((v2ray_dynamic_port_start_input < ssport)) && lt_ssport=true
 	[[ $socks ]] && ((v2ray_dynamic_port_start_input < socks_port)) && lt_socks_port=true
-	[[ $mtproto ]] && ((v2ray_dynamic_port_start_input < mtproto_port)) && lt_mtproto_port=true
 }
 
 # 公共动态端口结束值读取
@@ -602,12 +579,6 @@ _prompt_dynamic_port_end() {
 				echo " V2Ray 动态端口结束范围 不能包括 Socks 端口..."
 				echo
 				echo -e " 当前 Socks 端口: ${cyan}$socks_port$none"
-				error
-			elif [[ $lt_mtproto_port ]] && ((v2ray_dynamic_port_end_input >= mtproto_port)); then
-				echo
-				echo " V2Ray 动态端口结束范围 不能包括 MTProto 端口..."
-				echo
-				echo -e " 当前 MTProto 端口: ${cyan}$mtproto_port$none"
 				error
 			else
 				echo
@@ -1064,6 +1035,8 @@ blocked_hosts() {
 }
 
 change_v2ray_alterId() {
+	echo
+	echo -e " ${yellow}提示: V2Ray v5 默认强制启用 VMess AEAD 加密认证，强烈建议保持 alterId 为 0。$none"
 	echo
 	while :; do
 		echo -e "请输入 ${yellow}alterId${none} 的数值 [${magenta}0-65535$none]"

@@ -1,11 +1,10 @@
-        {
-            "protocol": "shadowsocks",
-            "port": __SS_PORT__,
-            "settings": {
-                "method": "__SS_CIPHERS__",
-                "password": "__SS_PASS__",
-                "network": "tcp,udp",
-                "level": 1,
-                "ota": false
-            }
-        }
+		{
+			"protocol": "shadowsocks",
+			"port": __SS_PORT__,
+			"settings": {
+				"method": "__SS_CIPHERS__",
+				"password": "__SS_PASS__",
+				"network": "tcp,udp",
+				"level": 1
+			}
+		}

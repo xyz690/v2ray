@@ -16,8 +16,6 @@ _load vmess-config.sh
 _load ss-config.sh
 # socks
 _load socks-config.sh
-# mtproto
-_load mtproto-config.sh
 # ban domain
 _load ban_xx.sh
 # ban bt

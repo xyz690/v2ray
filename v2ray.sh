@@ -179,21 +179,19 @@ menu() {
 		echo
 		echo -e "$yellow  5. $none修改 Shadowsocks 配置"
 		echo
-		echo -e "$yellow  6. $none查看 MTProto 配置 / 修改 MTProto 配置"
+		echo -e "$yellow  6. $none查看 Socks5 配置 / 修改 Socks5 配置"
 		echo
-		echo -e "$yellow  7. $none查看 Socks5 配置 / 修改 Socks5 配置"
+		echo -e "$yellow  7. $none启动 / 停止 / 重启 / 查看日志"
 		echo
-		echo -e "$yellow  8. $none启动 / 停止 / 重启 / 查看日志"
+		echo -e "$yellow  8. $none更新 V2Ray / 更新 V2Ray 管理脚本"
 		echo
-		echo -e "$yellow  9. $none更新 V2Ray / 更新 V2Ray 管理脚本"
+		echo -e "$yellow  9. $none卸载 V2Ray"
 		echo
-		echo -e "$yellow 10. $none卸载 V2Ray"
-		echo
-		echo -e "$yellow 11. $none其他"
+		echo -e "$yellow 10. $none其他"
 		echo
 		echo -e "温馨提示...如果你不想执行选项...按$yellow Ctrl + C $none即可退出"
 		echo
-		read -rp "$(echo -e "请选择菜单 [${magenta}1-11$none]:")" choose
+		read -rp "$(echo -e "请选择菜单 [${magenta}1-10$none]:")" choose
 		if [[ -z $choose ]]; then
 			exit 1
 		else
@@ -219,28 +217,23 @@ menu() {
 				break
 				;;
 			6)
-				_load mtproto.sh
-				_mtproto_main
-				break
-				;;
-			7)
 				_load socks.sh
 				_socks_main
 				break
 				;;
-			8)
+			7)
 				v2ray_service
 				break
 				;;
-			9)
+			8)
 				update
 				break
 				;;
-			10)
+			9)
 				uninstall_v2ray
 				break
 				;;
-			11)
+			10)
 				other
 				break
 				;;
@@ -288,14 +281,6 @@ socks)
 socksinfo)
 	_load socks.sh
 	_view_socks_info
-	;;
-tg)
-	_load mtproto.sh
-	_mtproto_main
-	;;
-tginfo)
-	_load mtproto.sh
-	_view_mtproto_info
 	;;
 bt)
 	_load bt.sh

@@ -6,7 +6,7 @@ _transport_table=(
 	"TCP|tcp|tcp|tcp|none||"
 	"TCP_HTTP|http|http|tcp|http|www.baidu.com|"
 	"WebSocket|ws|ws|ws|none||"
-	"WebSocket + TLS|ws|ws_tls|ws|none||tls"
+	"WebSocket + TLS|ws_tls|ws_tls|ws|none||tls"
 	"HTTP/2|h2|h2|h2|none||tls"
 	"mKCP|kcp|kcp|kcp|none||"
 	"mKCP_utp|kcp|kcp|kcp|utp||"

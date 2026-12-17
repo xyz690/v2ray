@@ -53,9 +53,8 @@ After=network.target nss-lookup.target
 [Service]
 Type=simple
 User=root
-Environment="V2RAY_VMESS_AEAD_FORCED=false"
 NoNewPrivileges=true
-ExecStart=/usr/bin/env v2ray.vmess.aead.forced=false /usr/bin/v2ray/v2ray run -config /etc/v2ray/config.json
+ExecStart=/usr/bin/v2ray/v2ray run -config /etc/v2ray/config.json
 Restart=on-failure
 StartLimitBurst=0
 LimitNOFILE=1048576

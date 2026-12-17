@@ -29,7 +29,7 @@
                 }
             },
             "mux": {
-                "enabled": true
+                "enabled": false
             }
         },
         {
@@ -38,9 +38,9 @@
             "tag": "direct"
         },
         {
-			"protocol": "blackhole",
-			"settings": {},
-			"tag": "blocked"
+            "protocol": "blackhole",
+            "settings": {},
+            "tag": "blocked"
         },
         {
             "protocol": "dns",
@@ -49,20 +49,26 @@
     ],
     "inbounds": [
         {
-            "port": "1099",
+            "port": 1099,
+            "listen": "127.0.0.1",
             "protocol": "dokodemo-door",
             "settings": {
-              "network": "tcp,udp",
-              "timeout": 0,
-              "followRedirect": true
+                "network": "tcp,udp",
+                "timeout": 0,
+                "followRedirect": true
             },
             "sniffing": {
-              "enabled": true,
-              "destOverride": ["http", "tls"]
+                "enabled": true,
+                "destOverride": [
+                    "http",
+                    "tls",
+                    "quic"
+                ]
             }
         },
         {
             "port": 2133,
+            "listen": "127.0.0.1",
             "tag": "dns-in",
             "protocol": "dokodemo-door",
             "settings": {
@@ -74,6 +80,7 @@
         },
         {
             "port": 2333,
+            "listen": "127.0.0.1",
             "protocol": "socks",
             "settings": {
                 "auth": "noauth",
@@ -82,11 +89,9 @@
         },
         {
             "port": 6666,
+            "listen": "127.0.0.1",
             "protocol": "http",
-            "settings": {
-                "auth": "noauth",
-                "udp": true
-            }
+            "settings": {}
         }
     ],
     "dns": {
@@ -95,17 +100,17 @@
                 "address": "119.29.29.29",
                 "port": 53,
                 "domains": [
-                  "geosite:cn"
+                    "geosite:cn"
                 ],
                 "expectIPs": [
-                  "geoip:cn"
+                    "geoip:cn"
                 ]
-              },
-              {
+            },
+            {
                 "address": "1.1.1.1",
                 "port": 53,
                 "domains": [
-                  "geosite:geolocation-!cn"
+                    "geosite:geolocation-!cn"
                 ]
             },
             "8.8.8.8",
@@ -113,7 +118,7 @@
         ]
     },
     "routing": {
-        "domainStrategy": "IPOnDemand",	
+        "domainStrategy": "IPIfNonMatch",
         "rules": [
             {
                 "type": "field",
@@ -123,12 +128,12 @@
                 "outboundTag": "dns-out"
             },
             {
-				"type": "field",
-				"ip": [
-					"geoip:private"
-				],
-				"outboundTag": "blocked"
-			},
+                "type": "field",
+                "ip": [
+                    "geoip:private"
+                ],
+                "outboundTag": "direct"
+            },
             {
                 "type": "field",
                 "ip": [

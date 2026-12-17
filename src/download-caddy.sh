@@ -7,7 +7,14 @@ _download_caddy_file() {
 	if [[ ! ${caddy_arch} ]]; then
 		echo -e "$red 获取 Caddy 下载参数失败！$none" && exit 1
 	fi
-	local caddy_download_link="https://github.com/caddyserver/caddy/releases/download/v2.6.2/caddy_2.6.2_linux_${caddy_arch}.tar.gz"
+	# 动态获取 Caddy v2 最新稳定版，GitHub API 异常或限流时回退到已知稳定版本
+	local caddy_ver caddy_ver_num
+	caddy_ver="$(curl -sL --max-time 10 "https://api.github.com/repos/caddyserver/caddy/releases/latest" | grep -m1 '"tag_name"' | cut -d\" -f4 || true)"
+	if [[ ! "$caddy_ver" =~ ^v2\.[0-9]+\.[0-9]+$ ]]; then
+		caddy_ver="v2.11.9"
+	fi
+	caddy_ver_num="${caddy_ver#v}"
+	local caddy_download_link="https://github.com/caddyserver/caddy/releases/download/${caddy_ver}/caddy_${caddy_ver_num}_linux_${caddy_arch}.tar.gz"
 
 	mkdir -p "$caddy_tmp"
 

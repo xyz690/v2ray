@@ -144,20 +144,6 @@ backup_config() {
 		socks_userpass)
 			backup_set socks_userpass "$new_socks_userpass"
 			;;
-		+mtproto)
-			backup_set mtproto true
-			backup_set mtproto_port "$new_mtproto_port"
-			backup_set mtproto_secret "$new_mtproto_secret"
-			;;
-		-mtproto)
-			backup_set mtproto ""
-			;;
-		mtproto_port)
-			backup_set mtproto_port "$new_mtproto_port"
-			;;
-		mtproto_secret)
-			backup_set mtproto_secret "$new_mtproto_secret"
-			;;
 		+bt)
 			backup_set ban_bt true
 			;;
