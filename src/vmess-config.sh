@@ -1,115 +1,46 @@
-# config file
-case $v2ray_transport in
-1)
-	v2ray_server_config_file="${_config_dir}/server/tcp.json"
-	v2ray_client_config_file="${_config_dir}/client/tcp.json"
-	;;
-2)
-	v2ray_server_config_file="${_config_dir}/server/http.json"
-	v2ray_client_config_file="${_config_dir}/client/http.json"
-	;;
-3)
-	v2ray_server_config_file="${_config_dir}/server/ws.json"
-	v2ray_client_config_file="${_config_dir}/client/ws.json"
-	;;
-4)
-	v2ray_server_config_file="${_config_dir}/server/ws.json"
-	v2ray_client_config_file="${_config_dir}/client/ws_tls.json"
-	;;
-5)
-	v2ray_server_config_file="${_config_dir}/server/h2.json"
-	v2ray_client_config_file="${_config_dir}/client/h2.json"
-	;;
-[6-9] | 10 | 11)
-	v2ray_server_config_file="${_config_dir}/server/kcp.json"
-	v2ray_client_config_file="${_config_dir}/client/kcp.json"
-	;;
-1[2-7])
-	v2ray_server_config_file="${_config_dir}/server/quic.json"
-	v2ray_client_config_file="${_config_dir}/client/quic.json"
-	;;
-18)
-	v2ray_server_config_file="${_config_dir}/server/dynamic/tcp.json"
-	v2ray_client_config_file="${_config_dir}/client/tcp.json"
-	;;
-19)
-	v2ray_server_config_file="${_config_dir}/server/dynamic/http.json"
-	v2ray_client_config_file="${_config_dir}/client/http.json"
-	;;
-20)
-	v2ray_server_config_file="${_config_dir}/server/dynamic/ws.json"
-	v2ray_client_config_file="${_config_dir}/client/ws.json"
-	;;
-2[1-6])
-	v2ray_server_config_file="${_config_dir}/server/dynamic/kcp.json"
-	v2ray_client_config_file="${_config_dir}/client/kcp.json"
-	;;
-33)
-	v2ray_server_config_file="${_config_dir}/server/vless_ws.json"
-	v2ray_client_config_file="${_config_dir}/client/vless_ws_tls.json"
-	;;
-*)
-	v2ray_server_config_file="${_config_dir}/server/dynamic/quic.json"
-	v2ray_client_config_file="${_config_dir}/client/quic.json"
-	;;
-esac
+# 使用传输协议数据表与具名占位符渲染服务端和客户端配置
 
-# copy config file
-cp -f $v2ray_server_config_file $v2ray_server_config
-cp -f $v2ray_client_config_file $v2ray_client_config
+_srv_tpl="$(transport_server_tpl "$v2ray_transport")"
+_cli_tpl="$(transport_client_tpl "$v2ray_transport")"
+_header_type="$(transport_header "$v2ray_transport")"
 
-# change port, uuid, alterId
-sed -i "9s/2333/$v2ray_port/; 14s/$old_id/$v2ray_id/; 16s/233/$alterId/" $v2ray_server_config
+v2ray_server_config_file="${_config_dir}/server/${_srv_tpl}.json"
+v2ray_client_config_file="${_config_dir}/client/${_cli_tpl}.json"
 
-# change dynamic port
-if [[ $v2ray_transport -ge 18 && $v2ray_transport -ne 33 ]]; then
-	local multi_port="${v2ray_dynamicPort_start}-${v2ray_dynamicPort_end}"
-	sed -i "s/10000-20000/$multi_port/" $v2ray_server_config
+_multi_port=""
+if transport_is_dynamic "$v2ray_transport"; then
+	_multi_port="${v2ray_dynamicPort_start}-${v2ray_dynamicPort_end}"
 fi
 
-# change domain and path, or header type
-case $v2ray_transport in
-5)
-	sed -i "24s/233blog.com/$domain/" $v2ray_server_config
-	if [[ $is_path ]]; then
-		sed -i "26s/233blog/$path/" $v2ray_server_config
-	else
-		sed -i "26s/233blog//" $v2ray_server_config
-	fi
-	;;
-7 | 13 | 22 | 28)
-	sed -i "s/none/utp/" $v2ray_server_config
-	sed -i "s/none/utp/" $v2ray_client_config
-	;;
-8 | 14 | 23 | 29)
-	sed -i "s/none/srtp/" $v2ray_server_config
-	sed -i "s/none/srtp/" $v2ray_client_config
-	;;
-9 | 15 | 24 | 30)
-	sed -i "s/none/wechat-video/" $v2ray_server_config
-	sed -i "s/none/wechat-video/" $v2ray_client_config
-	;;
-10 | 16 | 25 | 31)
-	sed -i "s/none/dtls/" $v2ray_server_config
-	sed -i "s/none/dtls/" $v2ray_client_config
-	;;
-11 | 17 | 26 | 32)
-	sed -i "s/none/wireguard/" $v2ray_server_config
-	sed -i "s/none/wireguard/" $v2ray_client_config
-	;;
-esac
+_render_path=""
+[[ $is_path ]] && _render_path="$path"
 
-## change client config file
+# 渲染服务端主配置
+render_template "$v2ray_server_config_file" "$v2ray_server_config" \
+	"V2RAY_PORT=${v2ray_port}" \
+	"V2RAY_ID=${v2ray_id}" \
+	"V2RAY_ALTER_ID=${alterId}" \
+	"DYNAMIC_PORT=${_multi_port}" \
+	"V2RAY_DOMAIN=${domain:-}" \
+	"V2RAY_PATH=${_render_path}" \
+	"HEADER_TYPE=${_header_type}"
+
+# 渲染客户端配置
 [[ -z $ip ]] && get_ip
-if [[ $v2ray_transport == [45] || $v2ray_transport == 33 ]]; then
-	sed -i "s/233blog.com/$domain/; 9s/2333/443/; 12s/$old_id/$v2ray_id/; 13s/233/$alterId/" $v2ray_client_config
-	if [[ $is_path ]]; then
-		sed -i "27s/233blog/$path/" $v2ray_client_config
-	else
-		sed -i "27s/233blog//" $v2ray_client_config
-	fi
+if transport_is_tls "$v2ray_transport"; then
+	_client_addr="$domain"
+	_client_port="443"
 else
-	sed -i "s/233blog.com/$ip/; 9s/2333/$v2ray_port/; 12s/$old_id/$v2ray_id/; 13s/233/$alterId/" $v2ray_client_config
+	_client_addr="$ip"
+	_client_port="$v2ray_port"
 fi
 
-# zip -q -r -j --password "233blog.com" /etc/v2ray/233blog_v2ray.zip $v2ray_client_config
+render_template "$v2ray_client_config_file" "$v2ray_client_config" \
+	"V2RAY_ADDRESS=${_client_addr}" \
+	"V2RAY_PORT=${_client_port}" \
+	"V2RAY_ID=${v2ray_id}" \
+	"V2RAY_ALTER_ID=${alterId}" \
+	"V2RAY_PATH=${_render_path}" \
+	"HEADER_TYPE=${_header_type}"
+
+unset _srv_tpl _cli_tpl _header_type _multi_port _render_path _client_addr _client_port

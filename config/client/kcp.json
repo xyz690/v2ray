@@ -5,12 +5,12 @@
             "settings": {
                 "vnext": [
                     {
-                        "address": "233blog.com",
-                        "port": 2333,
+                        "address": "__V2RAY_ADDRESS__",
+                        "port": __V2RAY_PORT__,
                         "users": [
                             {
-                                "id": "e55c8d17-2cf3-b21a-bcf1-eeacb011ed79",
-                                "alterId": 233,
+                                "id": "__V2RAY_ID__",
+                                "alterId": __V2RAY_ALTER_ID__,
                                 "security": "auto"
                             }
                         ]
@@ -24,7 +24,7 @@
                     "downlinkCapacity": 100,
                     "congestion": true,
                     "header": {
-                        "type": "none"
+                        "type": "__HEADER_TYPE__"
                     }
                 }
             },

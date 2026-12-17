@@ -6,14 +6,14 @@
 	},
 	"inbounds": [
 		{
-			"port": 2333,
+			"port": __V2RAY_PORT__,
 			"protocol": "vmess",
 			"settings": {
 				"clients": [
 					{
-						"id": "e55c8d17-2cf3-b21a-bcf1-eeacb011ed79",
+						"id": "__V2RAY_ID__",
 						"level": 1,
-						"alterId": 233
+						"alterId": __V2RAY_ALTER_ID__
 					}
 				],
 				"detour": {
@@ -33,7 +33,7 @@
 		},
         {
             "protocol": "vmess",
-            "port": "10000-20000",
+            "port": "__DYNAMIC_PORT__",
             "tag": "dynamic",
             "settings": {
                 "default": {

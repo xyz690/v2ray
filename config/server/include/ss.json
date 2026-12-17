@@ -1,9 +1,9 @@
         {
             "protocol": "shadowsocks",
-            "port": 6666,
+            "port": __SS_PORT__,
             "settings": {
-                "method": "chacha20-ietf",
-                "password": "233blog.com",
+                "method": "__SS_CIPHERS__",
+                "password": "__SS_PASS__",
                 "network": "tcp,udp",
                 "level": 1,
                 "ota": false

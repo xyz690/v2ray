@@ -1,73 +1,13 @@
 [[ -z $ip ]] && get_ip
 _v2_args() {
-	header="none"
 	if [[ $is_path ]]; then
 		_path="/$path"
 	else
 		_path="/"
 	fi
-	case $v2ray_transport in
-	1 | 18)
-		net="tcp"
-		;;
-	2 | 19)
-		net="tcp"
-		header="http"
-		host="www.baidu.com"
-		;;
-	3 | 4 | 20 | 33)
-		net="ws"
-		;;
-	5)
-		net="h2"
-		;;
-	6 | 21)
-		net="kcp"
-		;;
-	7 | 22)
-		net="kcp"
-		header="utp"
-		;;
-	8 | 23)
-		net="kcp"
-		header="srtp"
-		;;
-	9 | 24)
-		net="kcp"
-		header="wechat-video"
-		;;
-	10 | 25)
-		net="kcp"
-		header="dtls"
-		;;
-	11 | 26)
-		net="kcp"
-		header="wireguard"
-		;;
-	12 | 27)
-		net="quic"
-		;;
-	13 | 28)
-		net="quic"
-		header="utp"
-		;;
-	14 | 29)
-		net="quic"
-		header="srtp"
-		;;
-	15 | 30)
-		net="quic"
-		header="wechat-video"
-		;;
-	16 | 31)
-		net="quic"
-		header="dtls"
-		;;
-	17 | 32)
-		net="quic"
-		header="wireguard"
-		;;
-	esac
+	net="$(transport_net "$v2ray_transport")"
+	header="$(transport_header "$v2ray_transport")"
+	host="$(transport_host "$v2ray_transport")"
 }
 
 _v2_info() {

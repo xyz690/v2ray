@@ -1,18 +1,10 @@
-# custom inbounds config
+# custom config snippets
 if [[ -f "${_v2ray_custom_dir}/in.json" ]]; then
-	custom_config_file="${_v2ray_custom_dir}/in.json"
-	sed -i "/\/\/include_in_config/r $custom_config_file" "$v2ray_server_config"
-	sed -i "s#//include_in_config#,#" "$v2ray_server_config"
+	inject_include "$v2ray_server_config" "include_in_config" "${_v2ray_custom_dir}/in.json"
 fi
-# custom outbounds config
 if [[ -f "${_v2ray_custom_dir}/out.json" ]]; then
-	custom_config_file="${_v2ray_custom_dir}/out.json"
-	sed -i "/\/\/include_out_config/r $custom_config_file" "$v2ray_server_config"
-	sed -i "s#//include_out_config#,#" "$v2ray_server_config"
+	inject_include "$v2ray_server_config" "include_out_config" "${_v2ray_custom_dir}/out.json"
 fi
-# custom rules
 if [[ -f "${_v2ray_custom_dir}/rules.json" ]]; then
-	custom_rules_file="${_v2ray_custom_dir}/rules.json"
-	sed -i "/\/\/include_rules/r $custom_rules_file" "$v2ray_server_config"
-	sed -i "s#//include_rules#,#" "$v2ray_server_config"
+	inject_include "$v2ray_server_config" "include_rules" "${_v2ray_custom_dir}/rules.json"
 fi

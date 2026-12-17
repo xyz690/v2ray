@@ -16,6 +16,8 @@ if [[ -z "${_V2RAY_INIT_LOADED:-}" ]]; then
 	. "${_init_dir}/common.sh"
 	# shellcheck source=transport.sh
 	. "${_init_dir}/transport.sh"
+	# shellcheck source=render.sh
+	. "${_init_dir}/render.sh"
 	# shellcheck source=backup.sh
 	. "${_init_dir}/backup.sh"
 fi

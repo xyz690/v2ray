@@ -5,12 +5,12 @@
             "settings": {
                 "vnext": [
                     {
-                        "address": "233blog.com",
-                        "port": 2333,
+                        "address": "__V2RAY_ADDRESS__",
+                        "port": __V2RAY_PORT__,
                         "users": [
                             {
-                                "id": "e55c8d17-2cf3-b21a-bcf1-eeacb011ed79",
-                                "alterId": 233,
+                                "id": "__V2RAY_ID__",
+                                "alterId": __V2RAY_ALTER_ID__,
                                 "security": "auto"
                             }
                         ]
@@ -21,12 +21,12 @@
                 "network": "ws",
                 "security": "tls",
                 "tlsSettings": {
-                    "serverName": "233blog.com"
+                    "serverName": "__V2RAY_ADDRESS__"
                 },
                 "wsSettings": {
-                    "path": "/233blog",
+                    "path": "/__V2RAY_PATH__",
                     "headers": {
-                        "Host": "233blog.com"
+                        "Host": "__V2RAY_ADDRESS__"
                     }
                 }
             },
