@@ -36,8 +36,8 @@ v2ray_test_config() {
 		return 0
 	fi
 	if [[ -n "${v2ray_ver_v5:-}" ]]; then
-		"$_v2ray_bin" test -c "$cfg" >/dev/null 2>&1
+		"$_v2ray_bin" test -c "$cfg"
 	else
-		"$_v2ray_bin" -test -config "$cfg" >/dev/null 2>&1 || "$_v2ray_bin" test -c "$cfg" >/dev/null 2>&1
+		"$_v2ray_bin" -test -config "$cfg" >/dev/null 2>&1 || "$_v2ray_bin" test -c "$cfg"
 	fi
 }
