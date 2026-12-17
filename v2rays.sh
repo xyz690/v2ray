@@ -23,8 +23,8 @@ while [[ $# -gt 0 ]]; do
 done
 #############################
 
-remove(){
-    bash <(curl -s -L https://git.io/v2ray-uninstall.sh)
+remove() {
+	bash <(curl -s -L https://raw.githubusercontent.com/xyz690/v2ray/master/uninstall.sh)
 }
 
 help(){
@@ -41,7 +41,7 @@ main() {
 
     [[ ${REMOVE} == 1 ]] && remove && return
 
-    bash <(curl -s -L https://git.io/v2ray-setup.sh)
+	bash <(curl -s -L https://raw.githubusercontent.com/xyz690/v2ray/master/install.sh)
 }
 
 main
