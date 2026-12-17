@@ -827,6 +827,9 @@ show_config_info() {
 	_load v2ray-info.sh
 	_v2_args
 	_v2_info
+	# 安装成功后直接展示 vmess/vless 分享链接，减少手动再执行 v2ray url 的步骤
+	_load v2ray-link.sh
+	get_v2ray_vmess_URL_link
 	_load ss-info.sh
 }
 
